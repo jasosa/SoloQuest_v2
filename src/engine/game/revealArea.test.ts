@@ -40,6 +40,20 @@ describe('REVEAL_AREA (decision 95)', () => {
     expect(byTap.seenDoors.has('d3')).toBe(true); // a closed door on the room's walls shows
   });
 
+  it('a door touched only by a block shows from the open side, not from the block side', () => {
+    // Row y=15 (quest data that the validator would refuse; the engine must still behave):
+    //   x:  4 5 6 7 8 9 10
+    //       d . . . B D .      d2 open start door, B block (8,15), D = d3 between (8,15) and (9,15)
+    //       R20 | R17    | R18
+    const lv = lvOf({ blocks: [{ cells: [[8, 15]] }, { cells: [[8, 18]] }] });
+    const r17 = replay(lv, SEED, [reveal(6, 15)]);
+    expect(r17.seenBlocks.has('b1')).toBe(true); // the block is drawn
+    expect(r17.seenCells.has('8,15')).toBe(false); // a block square is not a floor square
+    expect(r17.seenDoors.has('d3')).toBe(false); // its only room-side square is the block
+    const both = replay(lv, SEED, [reveal(6, 15), reveal(10, 15)]);
+    expect(both.seenDoors.has('d3')).toBe(true); // R18 was revealed: the door shows from there
+  });
+
   it('gives a revealed prompt with the new squares, and fires monsterSeen and areaRevealed notes', () => {
     const lv = lvOf({
       notes: [
