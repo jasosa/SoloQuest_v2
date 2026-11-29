@@ -1181,7 +1181,7 @@ describe('validateQuest: notes engine checks', () => {
     });
     expect(has(ps, 'ending e1: duplicate id')).toBe(true);
   });
-  it('traps and doors may not sit under blocks or furniture', () => {
+  it('traps may not sit under blocks or furniture; a block may sit on a door square (decision 116)', () => {
     const ps = problems({
       traps: [
         { id: 't1', kind: 'pit', cell: [8, 18] },
@@ -1194,7 +1194,15 @@ describe('validateQuest: notes engine checks', () => {
     expect(has(ps, 'trap t1: cell 8,18 is under block')).toBe(true);
     expect(has(ps, 'trap t4: cell 6,14 is under furniture f1')).toBe(true);
     expect(has(ps, 'trap t6: same cell as trap t5')).toBe(true);
-    expect(has(ps, 'door d1: cell 3,17 is under block')).toBe(true);
+    expect(has(ps, 'door d1')).toBe(false);
+    expect(has(ps, 'under block b2')).toBe(false);
+  });
+  it('a block on a door, secret door or false door square validates (decision 116)', () => {
+    // fixture: door d1 (3,17)-(3,18), secret door s1 (8,17)-(9,17), false door x1 (1,14)-(1,13)
+    expect(problems({ blocks: [{ cells: [[3, 17]] }] })).toEqual([]);
+    expect(problems({ blocks: [{ cells: [[3, 18]] }] })).toEqual([]);
+    expect(problems({ blocks: [{ cells: [[8, 17]] }] })).toEqual([]);
+    expect(problems({ blocks: [{ cells: [[1, 13]] }] })).toEqual([]);
   });
   it('block ids may not collide with generated ids', () => {
     const ps = problems({ blocks: [{ cells: [[8, 18]] }, { id: 'b1', cells: [[12, 5]] }] });

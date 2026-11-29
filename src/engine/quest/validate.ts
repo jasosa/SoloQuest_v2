@@ -615,7 +615,8 @@ export function validateQuestIssues(
   eachEffect((e) => {
     if (e.type === 'replaceFurnitureWithDoor') replaces.set(e.door, e.furniture);
   });
-  // A door cell must be walkable: no block or furniture on either side.
+  // A block may sit on a door square (owner, decision 116). Furniture may not, except a throne
+  // on a secret door and the furniture a door replaces.
   for (const [label, list] of [
     ['door', quest.doors],
     ['secret door', quest.secretDoors],
@@ -630,7 +631,7 @@ export function validateQuestIssues(
           other !== undefined &&
           quest.furniture.some((f) => other === `furniture ${f.id}` && f.type === 'throne');
         const replaced = other !== undefined && other === `furniture ${replaces.get(d.id)}`;
-        if (other && !hidingThrone && !replaced)
+        if (other && !other.startsWith('block') && !hidingThrone && !replaced)
           err(`${label} ${d.id}: cell ${key(c)} is under ${other}`, {
             kind: 'door',
             id: d.id,

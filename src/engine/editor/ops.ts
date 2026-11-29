@@ -369,7 +369,8 @@ function doorEdgeProblem(
         );
   const l = layers(q);
   for (const c of [a, b]) {
-    const hit = conflict(l, c, ['blocks', 'furniture']);
+    // A block may sit on a door square (decision 116); furniture may not.
+    const hit = conflict(l, c, ['furniture']);
     if (hit)
       return tr('editor.ops.isOnSoADoorCannot', '{hit} is on {at}, so a door cannot go there.', {
         hit,
@@ -476,15 +477,7 @@ export function addBlock(q: Quest, cells: Cell[]): EditResult {
   for (const c of cells) {
     const p = floorProblem(q, c, 'Block');
     if (p) return fail(p);
-    const hit = conflict(l, c, [
-      'blocks',
-      'furniture',
-      'stairs',
-      'monsters',
-      'traps',
-      'doors',
-      'npcs',
-    ]);
+    const hit = conflict(l, c, ['blocks', 'furniture', 'stairs', 'monsters', 'traps', 'npcs']);
     if (hit)
       return fail(
         tr('editor.ops.blockIsAlreadyOn', 'Block: {hit} is already on {at}.', { hit, at: at(c) }),

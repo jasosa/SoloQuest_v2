@@ -170,6 +170,12 @@ describe('doors', () => {
     expect(bad(addDoor(q, [3, 17], [3, 18]))).toMatch(/rock/);
     expect(good(addDoor(q, [3, 17], [3, 18], 'false')).falseDoors).toHaveLength(1);
   });
+  it('allows a block on a door square, in either order (decision 116)', () => {
+    const withBlock = good(addBlock(empty(), [[3, 17]]));
+    expect(good(addDoor(withBlock, [3, 17], [3, 18])).doors).toHaveLength(1);
+    const withDoor = good(addDoor(empty(), [3, 17], [3, 18]));
+    expect(good(addBlock(withDoor, [[3, 18]])).blocks).toHaveLength(1);
+  });
   it('changes kind, renames the id and rewrites note references', () => {
     const q = testQuest({
       notes: [

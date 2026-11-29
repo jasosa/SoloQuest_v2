@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildLevel } from '../board/level';
 import { testQuest } from '../quest/testQuest';
+import { validateQuest } from '../quest/validate';
 import type { GameEvent } from './events';
 import { initialState, reduce, replay, undo } from './reducer';
 
@@ -41,7 +42,7 @@ describe('REVEAL_AREA (decision 95)', () => {
   });
 
   it('a door touched only by a block shows from the open side, not from the block side', () => {
-    // Row y=15 (quest data that the validator would refuse; the engine must still behave):
+    // Row y=15 (a block on a door square is valid quest data, decision 116):
     //   x:  4 5 6 7 8 9 10
     //       d . . . B D .      d2 open start door, B block (8,15), D = d3 between (8,15) and (9,15)
     //       R20 | R17    | R18
@@ -52,6 +53,17 @@ describe('REVEAL_AREA (decision 95)', () => {
     expect(r17.seenDoors.has('d3')).toBe(false); // its only room-side square is the block
     const both = replay(lv, SEED, [reveal(6, 15), reveal(10, 15)]);
     expect(both.seenDoors.has('d3')).toBe(true); // R18 was revealed: the door shows from there
+  });
+
+  it('a door with a block on one side opens from the open side and reveals both rooms', () => {
+    const lv = lvOf({ blocks: [{ cells: [[8, 15]] }, { cells: [[8, 18]] }] });
+    expect(validateQuest(lv.quest, lv.board)).toEqual([]);
+    expect(code(() => replay(lv, SEED, [{ type: 'OPEN_DOOR', door: 'd3' }]))).toBe('DOOR_NOT_SEEN');
+    const s = replay(lv, SEED, [reveal(10, 15), { type: 'OPEN_DOOR', door: 'd3' }]);
+    expect(s.openDoors.has('d3')).toBe(true);
+    expect(s.revealedRooms.has('R17')).toBe(true); // the room behind the block shows too
+    expect(s.seenBlocks.has('b1')).toBe(true);
+    expect(s.seenCells.has('8,15')).toBe(false); // the block square stays a block
   });
 
   it('gives a revealed prompt with the new squares, and fires monsterSeen and areaRevealed notes', () => {
