@@ -55,15 +55,31 @@ describe('REVEAL_AREA (decision 95)', () => {
     expect(both.seenDoors.has('d3')).toBe(true); // R18 was revealed: the door shows from there
   });
 
-  it('a door with a block on one side opens from the open side and reveals both rooms', () => {
+  it('a door whose far side is a block opens and shows the block, not the room behind it', () => {
+    // Same row as above: heroes in R18 open d3, the far square (8,15) is block b1 in R17.
     const lv = lvOf({ blocks: [{ cells: [[8, 15]] }, { cells: [[8, 18]] }] });
     expect(validateQuest(lv.quest, lv.board)).toEqual([]);
     expect(code(() => replay(lv, SEED, [{ type: 'OPEN_DOOR', door: 'd3' }]))).toBe('DOOR_NOT_SEEN');
     const s = replay(lv, SEED, [reveal(10, 15), { type: 'OPEN_DOOR', door: 'd3' }]);
     expect(s.openDoors.has('d3')).toBe(true);
-    expect(s.revealedRooms.has('R17')).toBe(true); // the room behind the block shows too
-    expect(s.seenBlocks.has('b1')).toBe(true);
+    expect(s.seenBlocks.has('b1')).toBe(true); // the block is drawn
     expect(s.seenCells.has('8,15')).toBe(false); // the block square stays a block
+    expect(s.revealedRooms.has('R17')).toBe(false); // the room behind the block stays hidden
+    expect(s.seenCells.has('6,15')).toBe(false);
+    expect(s.seenMonsters.has('m1')).toBe(false);
+  });
+
+  it('a room hidden behind a block is revealed later by another door or by REVEAL_AREA', () => {
+    const lv = lvOf({ blocks: [{ cells: [[8, 15]] }, { cells: [[8, 18]] }] });
+    const open = [reveal(10, 15), { type: 'OPEN_DOOR', door: 'd3' }] as GameEvent[];
+    const byDoor = replay(lv, SEED, [...open, { type: 'OPEN_DOOR', door: 'd2' }]);
+    expect(byDoor.revealedRooms.has('R17')).toBe(true);
+    expect(byDoor.seenMonsters.has('m1')).toBe(true);
+    const byTap = replay(lv, SEED, [...open, reveal(6, 15)]);
+    expect(byTap.revealedRooms.has('R17')).toBe(true);
+    // undo drops the last event and replays
+    const back = undo(lv, SEED, [...open, reveal(6, 15)]);
+    expect(back.state.revealedRooms.has('R17')).toBe(false);
   });
 
   it('gives a revealed prompt with the new squares, and fires monsterSeen and areaRevealed notes', () => {

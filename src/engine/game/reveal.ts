@@ -120,6 +120,10 @@ export function revealThroughDoor(level: Level, d: Draft, door: DoorInfo): CellK
   // An edge door: the heroes are outside the board, so look in from the square inside the door.
   if (door.edge) {
     const [x, y] = door.a;
+    if (level.blockAt.has(cellKey(x, y))) {
+      markBlock(level, d, x, y);
+      return [];
+    }
     const area = areaAt(level.board, x, y);
     if (area === undefined) return [];
     if (area !== 'C') return d.revealedRooms.has(area) ? [] : revealRoom(level, d, area).cells;
@@ -134,6 +138,12 @@ export function revealThroughDoor(level: Level, d: Draft, door: DoorInfo): CellK
   });
   const cells: CellKey[] = [];
   sides.forEach((c, i) => {
+    // A block on a door square is the far side (the heroes cannot stand on it): the door shows the
+    // block and nothing behind it (decision 116). The room is revealed by other means only.
+    if (level.blockAt.has(cellKey(c[0], c[1]))) {
+      markBlock(level, d, c[0], c[1]);
+      return;
+    }
     const area = areaAt(level.board, c[0], c[1]);
     if (area === undefined) return;
     if (area !== 'C') {

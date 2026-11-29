@@ -106,7 +106,7 @@ Searching here is not possible (decision 111): give the note the effect `{ "type
 
 Migration: `endings` is optional, so old files stay valid and `schemaVersion` stays `1`. The old `blocksSearch: true` flag of a note (decision 65) is read as the `blockSearch` effect (added last) and dropped on load, in bundled files and in quests saved on the device.
 
-A **throne** may stand on a secret door's square (it hides the door until a treasure search, quest 5): the validator allows that one case. Any other furniture on a door square is an error. A **block** may stand on either square of a door, secret door or false door (decision 116). The door is drawn and opens from its open side; the block side shows the block only.
+A **throne** may stand on a secret door's square (it hides the door until a treasure search, quest 5): the validator allows that one case. Any other furniture on a door square is an error. A **block** may stand on either square of a door, secret door or false door (decision 116). The door is drawn and opens from its open side; the block side shows the block only, and opening the door does not reveal the room behind the block. A block on both squares of a door is a validator warning (the door can never be seen or opened).
 
 ### Note target (decision 67)
 

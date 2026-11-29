@@ -638,6 +638,22 @@ export function validateQuestIssues(
             cell: cellOf(c),
           });
       }
+  // A door with a block on both squares can never be seen or opened (warning, decision 116).
+  {
+    const blockCells = new Set(quest.blocks.flatMap((b) => b.cells.map((c) => key(c))));
+    for (const [label, list] of [
+      ['door', quest.doors],
+      ['secret door', quest.secretDoors],
+      ['false door', quest.falseDoors],
+    ] as const)
+      for (const d of list)
+        if (blockCells.has(key(d.a)) && blockCells.has(key(d.b)))
+          warn(`${label} ${d.id}: a block on both squares, the door can never be seen or opened`, {
+            kind: 'door',
+            id: d.id,
+            cell: cellOf(d.a),
+          });
+  }
   quest.zones.forEach((z) =>
     z.cells.forEach((c) => inside(`zone ${z.id}`, c, { kind: 'zone', id: z.id, cell: cellOf(c) })),
   );

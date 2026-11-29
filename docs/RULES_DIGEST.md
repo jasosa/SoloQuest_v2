@@ -15,7 +15,7 @@ The parts of the HeroQuest 2021 rules the app implements, in our own words. Page
 - Opening a door: Zargon places the monsters, chests and other furniture of the room behind it. **Not** treasure, **not** secret doors. Doors never close again.
 - Blocked squares are placed as soon as they are visible.
 
-**App**: room behind a door: whole room. Corridor behind a door: line of sight from the square beyond the door. "Look from here" on a corridor square: line of sight from it.
+**App**: room behind a door: whole room, except when the square beyond the door is a block: then only the block shows (decision 116). Corridor behind a door: line of sight from the square beyond the door. "Look from here" on a corridor square: line of sight from it.
 
 ## Line of sight (p. 14)
 

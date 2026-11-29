@@ -9,6 +9,29 @@ const withObjective = (patch: Record<string, unknown> = {}): Quest =>
 
 const rockRoomCell = cellsOf(board, 'R04')[0] as [number, number];
 
+describe('door with a block on both squares (decision 116)', () => {
+  const warns = (blocks: [number, number][]) =>
+    validateQuestIssues(withObjective({ blocks: blocks.map((c) => ({ cells: [c] })) }), board, {
+      editor: true,
+    }).filter((i) => i.message.includes('a block on both squares'));
+  it('warns for a door, a secret door and a false door', () => {
+    const w = warns([
+      [3, 17],
+      [3, 18],
+      [8, 17],
+      [9, 17],
+      [1, 14],
+      [1, 13],
+    ]);
+    expect(w.map((i) => i.ref?.id).sort()).toEqual(['d1', 's1', 'x1']);
+    expect(w.every((i) => i.severity === 'warning')).toBe(true);
+  });
+  it('does not warn for a block on one square only', () => {
+    expect(warns([[3, 17]])).toEqual([]);
+    expect(warns([[3, 18]])).toEqual([]);
+  });
+});
+
 describe('validateQuestIssues', () => {
   it('has the same messages as validateQuest for the game checks', () => {
     const q = testQuest({
