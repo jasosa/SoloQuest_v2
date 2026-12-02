@@ -78,7 +78,8 @@ function rebuild(src: Quest): Quest {
     q = ok(addObjective(q, { id: o.id, text: o.text, ...(o.done ? { done: o.done } : {}) }));
   q = ok(setRules(q, src.rules));
   for (const n of src.notes) {
-    // A plain first text effect goes in through setNoteText, the rest through the note itself.
+    // A plain first text effect is set again through setNoteText (in place). Putting it in front of
+    // the other effects would be an insert, and an insert gives the effects ids (decision 118).
     const first = n.effects[0];
     const plainText = first?.type === 'showText' && first.title === undefined;
     q = ok(
@@ -88,7 +89,7 @@ function rebuild(src: Quest): Quest {
         ...(n.at ? { at: n.at as Cell } : {}),
         trigger: n.trigger,
         ...(n.when ? { when: n.when } : {}),
-        effects: plainText ? n.effects.slice(1) : n.effects,
+        effects: n.effects,
         ...(n.consumesTreasure ? { consumesTreasure: true } : {}),
       }),
     );

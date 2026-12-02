@@ -1,7 +1,9 @@
 /**
  * Which fields of a quest are text (decision 92). A quest file is not rewritten to be translated:
  * every text has a key made from where it lives, `quest:<quest id>:<path>`. In the path an item of
- * a list is named by its `id` when it has one (`notes.n-B.effects.0.text`), else by its position.
+ * a list is named by its `id` when every item has a unique one (`notes.n-B.effects.e2.text`), else
+ * by its position (`notes.n-B.effects.0.text`). Monster traits are strings: their ids are the
+ * sibling list `traitIds` (decision 118).
  * A translation is an overlay laid over the parsed quest when it is loaded, so the engine never
  * sees a difference. Ids, enum values, squares and flags are never text.
  */
@@ -51,15 +53,26 @@ const isText = (shape: string) => QUEST_TEXT_PATTERNS.some((p) => p.test(shape))
 
 type Json = unknown;
 
-/** The segment of a list item: its id when it has one and the ids of the list are unique. */
-function segments(list: readonly Json[]): string[] {
-  const ids = list.map((x) =>
-    x && typeof x === 'object' && typeof (x as { id?: unknown }).id === 'string'
-      ? (x as { id: string }).id
-      : undefined,
-  );
-  const unique = ids.every((v) => v !== undefined) && new Set(ids).size === ids.length;
-  return list.map((_, i) => (unique ? ids[i]! : String(i)));
+/** A list of strings whose ids are kept in a sibling list of the same object (decision 118). */
+const SIBLING_IDS: Readonly<Record<string, string>> = { traits: 'traitIds' };
+
+/**
+ * The segment of each list item: its id when every item has one and they are unique, else its
+ * position. `ids` are the ids from a sibling list (traits), else the items' own `id`.
+ */
+function segments(list: readonly Json[], ids?: unknown): string[] {
+  const own: (string | undefined)[] =
+    ids !== undefined
+      ? Array.isArray(ids) && ids.length === list.length
+        ? ids.map((v) => (typeof v === 'string' ? v : undefined))
+        : list.map(() => undefined)
+      : list.map((x) =>
+          x && typeof x === 'object' && typeof (x as { id?: unknown }).id === 'string'
+            ? (x as { id: string }).id
+            : undefined,
+        );
+  const unique = own.every((v) => v !== undefined) && new Set(own).size === own.length;
+  return list.map((_, i) => (unique ? own[i]! : String(i)));
 }
 
 function walk(
@@ -67,6 +80,7 @@ function walk(
   key: string[],
   shape: string[],
   visit: (key: string, shape: string, text: string) => string | undefined,
+  ids?: unknown,
 ): Json {
   if (typeof value === 'string') {
     const shapePath = shape.join('.');
@@ -74,7 +88,7 @@ function walk(
     return visit(key.join('.'), shapePath, value) ?? value;
   }
   if (Array.isArray(value)) {
-    const segs = segments(value);
+    const segs = segments(value, ids);
     let changed = false;
     const out = value.map((v, i) => {
       const r = walk(v, [...key, segs[i]!], [...shape, '*'], visit);
@@ -86,8 +100,10 @@ function walk(
   if (value && typeof value === 'object') {
     let changed = false;
     const out: Record<string, Json> = {};
-    for (const [k, v] of Object.entries(value as Record<string, Json>)) {
-      const r = walk(v, [...key, k], [...shape, k], visit);
+    const obj = value as Record<string, Json>;
+    for (const [k, v] of Object.entries(obj)) {
+      const sibling = SIBLING_IDS[k];
+      const r = walk(v, [...key, k], [...shape, k], visit, sibling ? obj[sibling] : undefined);
       if (r !== v) changed = true;
       out[k] = r;
     }

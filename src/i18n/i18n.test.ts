@@ -76,6 +76,69 @@ describe('quest keys', () => {
     };
     expect(Object.keys(questStrings(q))).toContain('quest:x:monsters.1.name');
   });
+
+  it('names effects, options and traits by their ids when the whole list has them (decision 118)', () => {
+    const keyed = {
+      ...mini,
+      notes: [
+        {
+          ...mini.notes[0]!,
+          effects: [
+            { id: '0', ...mini.notes[0]!.effects[0]! },
+            {
+              id: 'e4',
+              type: 'promptChoice',
+              text: 'Pull the lever?',
+              options: [
+                {
+                  id: 'o1',
+                  label: 'Yes',
+                  effects: [{ id: 'e5', type: 'showText', text: 'Click.' }],
+                },
+                { id: '1', label: 'No', effects: [{ type: 'showText', text: 'Nothing.' }] },
+              ],
+            },
+          ],
+        },
+      ],
+      monsters: [{ ...mini.monsters[0]!, traitIds: ['t2', '0'] }],
+    };
+    expect(questStrings(keyed)).toEqual({
+      'quest:user-mini:title': 'Mini',
+      'quest:user-mini:intro.summary': 'A short one.',
+      'quest:user-mini:notes.n-B.trigger.label': 'Pull it',
+      'quest:user-mini:notes.n-B.trigger.hint': 'Be next to it.',
+      'quest:user-mini:notes.n-B.effects.e4.text': 'Pull the lever?',
+      'quest:user-mini:notes.n-B.effects.e4.options.o1.label': 'Yes',
+      'quest:user-mini:notes.n-B.effects.e4.options.o1.effects.e5.text': 'Click.',
+      'quest:user-mini:notes.n-B.effects.e4.options.1.label': 'No',
+      'quest:user-mini:notes.n-B.effects.e4.options.1.effects.0.text': 'Nothing.',
+      'quest:user-mini:monsters.m1.name': 'Krag',
+      'quest:user-mini:monsters.m1.traits.t2': 'Slow.',
+      'quest:user-mini:monsters.m1.traits.0': 'Loud.',
+    });
+    const out = translateQuest(keyed, {
+      'quest:user-mini:monsters.m1.traits.0': 'Ruidoso.',
+      'quest:user-mini:notes.n-B.effects.e4.options.o1.effects.e5.text': 'Clic.',
+    });
+    expect(out.monsters[0]!.traits).toEqual(['Slow.', 'Ruidoso.']);
+    expect(out.monsters[0]!.traitIds).toEqual(['t2', '0']);
+    expect(JSON.stringify(out.notes)).toContain('"Clic."');
+  });
+
+  it('uses positions when an effect lacks an id or trait ids do not match the traits', () => {
+    const mixed = {
+      ...mini,
+      notes: [
+        {
+          ...mini.notes[0]!,
+          effects: [{ id: 'e1', ...mini.notes[0]!.effects[0]! }, mini.notes[0]!.effects[1]!],
+        },
+      ],
+      monsters: [{ ...mini.monsters[0]!, traitIds: ['t1'] }],
+    };
+    expect(questStrings(mixed)).toEqual(questStrings(mini));
+  });
 });
 
 describe('quest overlay', () => {
@@ -125,6 +188,21 @@ describe('bundled quests', () => {
         seen.add(k);
       }
     }
+  });
+  it('keeps a quest with text ids valid after a full overlay of its own English', () => {
+    const q = parseQuest({
+      ...raws.find((r) => r.id === 'q01-the-trial')!,
+      id: 'user-keyed',
+    });
+    const keyed = {
+      ...q,
+      notes: q.notes.map((n) => ({
+        ...n,
+        effects: n.effects.map((e, i) => ({ ...e, id: `e${i + 1}` })),
+      })),
+    };
+    expect(Object.keys(questStrings(keyed)).some((k) => k.includes('.effects.e1.'))).toBe(true);
+    expect(parseQuest(translateQuest(keyed, questStrings(keyed)))).toEqual(parseQuest(keyed));
   });
   it('keeps a quest valid after a full overlay of its own English', () => {
     for (const q of raws) {

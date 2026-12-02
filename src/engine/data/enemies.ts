@@ -30,8 +30,11 @@ export function resolveMonster(m: MonsterDef, enemies: Quest['enemyDefs']): Mons
   const weights = m.weights ?? e.weights;
   const attacks = m.attacks ?? e.attacks;
   const size = m.size ?? e.size;
+  // the trait ids name the monster's own traits in its text keys; the merged list has none
+  const { traitIds: _traitIds, ...own } = m;
+  void _traitIds;
   return {
-    ...m,
+    ...own,
     name: m.name ?? e.name,
     ...(Object.keys(overrides).length ? { overrides } : {}),
     ...(abilities ? { abilities } : {}),

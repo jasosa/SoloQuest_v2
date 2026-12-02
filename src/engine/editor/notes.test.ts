@@ -126,7 +126,8 @@ describe('updateNote', () => {
       at: [2, 2],
       trigger: { type: 'treasureSearch', area: 'R17', first: true },
       when: [{ monster: 'm1', alive: false }],
-      effects: [{ type: 'giveItem', text: 'A key' }],
+      // a new effect gets a fresh id (decision 118)
+      effects: [{ id: 'e1', type: 'giveItem', text: 'A key' }],
       consumesTreasure: true,
     });
   });
@@ -161,7 +162,7 @@ describe('the blockSearch effect', () => {
   it('is added and removed like any effect, and addNote accepts it', () => {
     const trigger = { type: 'treasureSearch', area: 'R17' } as const;
     const q = good(updateNote(withNote(), 'n-A', { trigger, effects: [{ type: 'blockSearch' }] }));
-    expect(q.notes[1]?.effects).toEqual([{ type: 'blockSearch' }]);
+    expect(q.notes[1]?.effects).toEqual([{ id: 'e1', type: 'blockSearch' }]);
     const r = updateNote(q, 'n-A', { effects: [] });
     expect(r.ok && r.quest.notes[1]?.effects).toEqual([]);
     const added = good(addNote(testQuest(), { trigger, effects: [{ type: 'blockSearch' }] }));
@@ -179,10 +180,14 @@ describe('setNoteText', () => {
   it('adds, replaces and removes the main text, keeping other effects and the title', () => {
     let q = good(addNote(base(), { letter: 'A', effects: [{ type: 'revealAll' }] }));
     q = good(setNoteText(q, 'n-A', ' Hi '));
-    expect(q.notes[1]?.effects).toEqual([{ type: 'showText', text: 'Hi' }, { type: 'revealAll' }]);
+    // the new text goes first with a fresh id; the old effect keeps its key `0` (decision 118)
+    expect(q.notes[1]?.effects).toEqual([
+      { id: 'e1', type: 'showText', text: 'Hi' },
+      { id: '0', type: 'revealAll' },
+    ]);
     q = good(updateNote(q, 'n-A', { effects: [{ type: 'showText', text: 'Hi', title: 'T' }] }));
     q = good(setNoteText(q, 'n-A', 'Bye'));
-    expect(q.notes[1]?.effects).toEqual([{ type: 'showText', text: 'Bye', title: 'T' }]);
+    expect(q.notes[1]?.effects).toEqual([{ id: 'e2', type: 'showText', text: 'Bye', title: 'T' }]);
     q = good(setNoteText(q, 'n-A', ''));
     expect(q.notes[1]?.effects).toEqual([]);
     expect(bad(setNoteText(q, 'zz', 'x'))).toMatch(/no note/);

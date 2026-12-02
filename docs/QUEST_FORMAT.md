@@ -173,6 +173,8 @@ An objective `done` may be `{ "when": [conditions] }`: done when all hold, check
 | `spawnNpc`                 | `npc`                                                                                                                                                                                        |
 | `promptChoice`             | `text`, `options: [{ label, effects }]`                                                                                                                                                      |
 
+**Text ids (`id`, `traitIds`, decision 118).** Every effect and every choice option may have an optional `"id"` (`{ "id": "e3", "type": "showText", ... }`, `{ "id": "o1", "label": "Yes", "effects": [] }`), and a monster may have `"traitIds"`: one unique id per trait, in the order of `traits`. They are only for translation keys: a list where every item has a unique id is keyed by the ids, else by positions (see `docs/TRANSLATIONS.md`). The editor writes them when an author changes such a list: old items get their position as id (`"0"`, `"2"`) so their keys stay, new ones get `e<n>` (effects), `o<n>` (options) or `t<n>` (traits), and a list whose ids are all their own positions is written without them. Bundled quests have none and need none. `traitIds` that do not match `traits` (another length, a repeated id) are refused.
+
 ## Quest rule overrides (`rules`)
 
 ```jsonc

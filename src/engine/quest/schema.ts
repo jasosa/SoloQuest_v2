@@ -169,6 +169,11 @@ const MonsterSchema = z
     size: z.number().int().min(1).max(2).optional(),
     /** Paraphrased special rules of a named monster, shown first on its Zargon order. */
     traits: z.array(nonEmpty).optional(),
+    /**
+     * The id of each trait, in the same order (decision 118). Only for text keys: with it a trait's
+     * key is `traits.<id>`, without it `traits.<position>`. Written by the editor.
+     */
+    traitIds: z.array(id).optional(),
     /** Story-critical monster (decision 69): drawn with a ring and a star. Not the same as having an ability. */
     special: z.boolean().optional(),
     /** Waits for something, or goes toward someone (decision 71). Prompts only. */
@@ -186,7 +191,14 @@ const MonsterSchema = z
   .refine((m) => m.hidden === true || m.cell !== undefined, {
     message: 'a monster needs a cell unless it is hidden',
     path: ['cell'],
-  });
+  })
+  .refine(
+    (m) =>
+      m.traitIds === undefined ||
+      (m.traitIds.length === (m.traits?.length ?? 0) &&
+        new Set(m.traitIds).size === m.traitIds.length),
+    { message: 'traitIds needs one unique id for each trait', path: ['traitIds'] },
+  );
 
 /** A reusable monster definition (decision 70). A monster of the quest points at it. */
 export const EnemyDefSchema = z
@@ -392,7 +404,15 @@ const ConditionSchema = z.union([
   z.strictObject({ firstTime: z.literal(true) }),
 ]);
 
-export type Effect =
+/**
+ * The id of an effect, a choice option or a monster trait (decision 118). Only for text keys: a
+ * list whose items all have a unique id names them by id in a translation key, else by position.
+ * Optional; the editor gives one to every new item.
+ */
+const textId = id.optional();
+
+export type Effect = { id?: string | undefined } & EffectBody;
+type EffectBody =
   | { type: 'showText'; text: string; title?: string | undefined }
   | { type: 'revealArea'; area: string }
   | { type: 'revealAll' }
@@ -416,38 +436,66 @@ export type Effect =
   | { type: 'completeObjective'; objective: string }
   | { type: 'spawnNpc'; npc: string }
   | { type: 'blockSearch' }
-  | { type: 'promptChoice'; text: string; options: { label: string; effects: Effect[] }[] };
+  | {
+      type: 'promptChoice';
+      text: string;
+      options: { id?: string | undefined; label: string; effects: Effect[] }[];
+    };
 
 const EffectSchema: z.ZodType<Effect> = z.lazy(() =>
   z.discriminatedUnion('type', [
-    z.strictObject({ type: z.literal('showText'), text: nonEmpty, title: z.string().optional() }),
-    z.strictObject({ type: z.literal('revealArea'), area: areaId }),
-    z.strictObject({ type: z.literal('revealAll') }),
-    z.strictObject({ type: z.literal('openAllDoors') }),
-    z.strictObject({ type: z.literal('placeMonster'), monster: id, cell: cell.optional() }),
     z.strictObject({
+      id: textId,
+      type: z.literal('showText'),
+      text: nonEmpty,
+      title: z.string().optional(),
+    }),
+    z.strictObject({ id: textId, type: z.literal('revealArea'), area: areaId }),
+    z.strictObject({ id: textId, type: z.literal('revealAll') }),
+    z.strictObject({ id: textId, type: z.literal('openAllDoors') }),
+    z.strictObject({
+      id: textId,
+      type: z.literal('placeMonster'),
+      monster: id,
+      cell: cell.optional(),
+    }),
+    z.strictObject({
+      id: textId,
       type: z.literal('setMonsterState'),
       monster: id,
       state: MonsterState,
       turns: z.number().int().min(1).optional(),
     }),
-    z.strictObject({ type: z.literal('addSecretDoor'), door: id }),
-    z.strictObject({ type: z.literal('removeDoor'), door: id }),
-    z.strictObject({ type: z.literal('crossMap'), link: id }),
-    z.strictObject({ type: z.literal('lookFrom'), cell }),
-    z.strictObject({ type: z.literal('replaceFurnitureWithDoor'), furniture: id, door: id }),
-    z.strictObject({ type: z.literal('placeBlock'), cells }),
-    z.strictObject({ type: z.literal('giveItem'), text: nonEmpty }),
-    z.strictObject({ type: z.literal('setFlag'), flag: nonEmpty, value: z.boolean() }),
-    z.strictObject({ type: z.literal('addCounter'), counter: nonEmpty, by: z.number() }),
-    z.strictObject({ type: z.literal('completeObjective'), objective: id }),
-    z.strictObject({ type: z.literal('spawnNpc'), npc: id }),
-    /** Treasure search only (top level of the action): the search is not possible here (decision 111). */
-    z.strictObject({ type: z.literal('blockSearch') }),
+    z.strictObject({ id: textId, type: z.literal('addSecretDoor'), door: id }),
+    z.strictObject({ id: textId, type: z.literal('removeDoor'), door: id }),
+    z.strictObject({ id: textId, type: z.literal('crossMap'), link: id }),
+    z.strictObject({ id: textId, type: z.literal('lookFrom'), cell }),
     z.strictObject({
+      id: textId,
+      type: z.literal('replaceFurnitureWithDoor'),
+      furniture: id,
+      door: id,
+    }),
+    z.strictObject({ id: textId, type: z.literal('placeBlock'), cells }),
+    z.strictObject({ id: textId, type: z.literal('giveItem'), text: nonEmpty }),
+    z.strictObject({ id: textId, type: z.literal('setFlag'), flag: nonEmpty, value: z.boolean() }),
+    z.strictObject({
+      id: textId,
+      type: z.literal('addCounter'),
+      counter: nonEmpty,
+      by: z.number(),
+    }),
+    z.strictObject({ id: textId, type: z.literal('completeObjective'), objective: id }),
+    z.strictObject({ id: textId, type: z.literal('spawnNpc'), npc: id }),
+    /** Treasure search only (top level of the action): the search is not possible here (decision 111). */
+    z.strictObject({ id: textId, type: z.literal('blockSearch') }),
+    z.strictObject({
+      id: textId,
       type: z.literal('promptChoice'),
       text: nonEmpty,
-      options: z.array(z.strictObject({ label: nonEmpty, effects: z.array(EffectSchema) })).min(1),
+      options: z
+        .array(z.strictObject({ id: textId, label: nonEmpty, effects: z.array(EffectSchema) }))
+        .min(1),
     }),
   ]),
 );

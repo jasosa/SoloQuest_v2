@@ -27,6 +27,7 @@ import type { Issue } from '../quest/validate';
 import { footprintShapeProblem } from '../quest/footprint';
 import { referencesTo, renameDoorRefs } from './refs';
 import { clean, fail, newIssues, nextId, ok, type EditResult } from './result';
+import { fixTraits } from './textIds';
 
 export type Cell = [number, number];
 export type DoorKind = 'normal' | 'secret' | 'false';
@@ -1058,7 +1059,10 @@ export function updateMonster(q: Quest, id: string, patch: MonsterPatch): EditRe
       return fail(
         tr('editor.ops.traitsAndSpellsCannotBeEmpty', 'Traits and spells cannot be empty text.'),
       );
-    set('traits', patch.traits?.length ? patch.traits.map((t) => t.trim()) : null);
+    const traits = patch.traits?.length ? patch.traits.map((t) => t.trim()) : null;
+    set('traits', traits);
+    // every trait keeps its text key (decision 118)
+    set('traitIds', traits ? fixTraits(q, m, traits) : null);
   }
   if (patch.spells !== undefined) {
     if (patch.spells?.some((t) => t.trim() === ''))

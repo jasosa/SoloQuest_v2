@@ -13,6 +13,7 @@ import type { Cell } from './ops';
 import { mapForNewNote } from './maps';
 import { isMultiMap } from '../quest/maps';
 import { clean, fail, newIssues, nextId, ok, type EditResult } from './result';
+import { effectCounter, fixEffects } from './textIds';
 
 /** X marks a spot on the map, so it is never handed out as a note letter. */
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWYZ'.split('');
@@ -123,7 +124,8 @@ export function addNote(q: Quest, input: NewNote = {}): EditResult {
     target: input.target ? { kind: input.target.kind, id: input.target.id } : undefined,
     trigger: input.trigger ?? { type: 'manual', label: 'Manual note' },
     when: input.when && input.when.length ? input.when : undefined,
-    effects: input.effects ?? [],
+    // given effects keep the text keys they have (decision 118)
+    effects: fixEffects(input.effects ?? [], input.effects ?? [], effectCounter(q)),
     consumesTreasure: input.consumesTreasure ? true : undefined,
   });
   const quest = { ...q, notes: [...q.notes, note] };
@@ -184,7 +186,9 @@ export function updateNote(q: Quest, id: string, patch: NotePatch): EditResult {
     if (m !== undefined) next.map = m;
   }
   if (patch.when !== undefined) set('when', patch.when?.length ? patch.when : null);
-  if (patch.effects !== undefined) next.effects = patch.effects;
+  // every effect keeps its text key: old ones keep or get their id, new ones get a fresh one (decision 118)
+  if (patch.effects !== undefined)
+    next.effects = fixEffects(n.effects, patch.effects, effectCounter(q));
   if (patch.consumesTreasure !== undefined)
     set('consumesTreasure', patch.consumesTreasure ? true : null);
   if (patch.keepMark !== undefined) set('keepMark', patch.keepMark ? true : null);
