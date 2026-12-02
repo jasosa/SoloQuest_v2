@@ -32,4 +32,18 @@ describe('usageOf', () => {
     expect(usageOf('spell', 'mud', [a, b])).toEqual([{ quest: 'B', count: 1 }]);
     expect(usageOf('spell', 'nope', [a, b])).toEqual([]);
   });
+  it('counts a quest copy under another id (libraryId), unless copies is false', () => {
+    const c = withMonsters('C', {
+      abilityDefs: [
+        { id: 'bog', name: 'Bog', text: 'Other.' },
+        { id: 'bog-2', libraryId: 'bog', name: 'Bog', text: 'Mud.' },
+      ],
+      enemyDefs: [{ id: 'marsh-2', libraryId: 'marsh', name: 'Marsh', base: 'orc' }],
+    });
+    c.quest.monsters[0] = { ...c.quest.monsters[0]!, enemy: 'marsh-2', abilities: ['bog-2'] };
+    expect(usageOf('ability', 'bog', [c])).toEqual([{ quest: 'C', count: 1 }]);
+    expect(usageOf('ability', 'bog', [c], { copies: false })).toEqual([]);
+    expect(usageOf('enemy', 'marsh', [c])).toEqual([{ quest: 'C', count: 1 }]);
+    expect(usageOf('enemy', 'orc', [c])).toEqual([{ quest: 'C', count: 1 }]); // the plain orc
+  });
 });

@@ -548,8 +548,15 @@ const EndingSchema = z.strictObject({
   text: nonEmpty.optional(),
 });
 
+/**
+ * The id of the library item a quest copy came from (decision 117), set when the copy got another
+ * id in the quest. Missing: the copy's own id is its origin. Never on a library item.
+ */
+const libraryId = id.optional();
+
 const NpcSchema = z.strictObject({
   id,
+  libraryId,
   name: nonEmpty,
   cell,
   defend: z.number().int().min(0),
@@ -684,11 +691,11 @@ export const QuestSchema = z.strictObject({
   /** Stairways that join two maps. The heroes cross by a `crossMap` note effect. */
   links: z.array(LinkSchema).optional(),
   /** The quest's own abilities, next to the core library (decision 69). */
-  abilityDefs: z.array(AbilityDefSchema).default([]),
+  abilityDefs: z.array(AbilityDefSchema.extend({ libraryId })).default([]),
   /** The quest's own spells, next to the core ones (decision 70). */
-  spellDefs: z.array(SpellDefSchema).default([]),
+  spellDefs: z.array(SpellDefSchema.safeExtend({ libraryId })).default([]),
   /** The quest's own enemies (decision 70). */
-  enemyDefs: z.array(EnemyDefSchema).default([]),
+  enemyDefs: z.array(EnemyDefSchema.safeExtend({ libraryId })).default([]),
   notes: z.array(NoteSchema).default([]),
   wandering: WanderingSchema.optional(),
   objectives: z.array(ObjectiveSchema).default([]),

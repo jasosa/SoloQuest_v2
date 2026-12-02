@@ -26,6 +26,15 @@ import {
   updateEnding,
   updateObjective,
 } from '../../engine/editor';
+import {
+  abilityDiffersFromLibrary,
+  companionDiffersFromLibrary,
+  originOf,
+  spellDiffersFromLibrary,
+  updateAbilityFromLibrary,
+  updateNpcFromCompanion,
+  updateSpellFromLibrary,
+} from '../../engine/editor/library';
 import { MONSTER_NAMES } from '../../engine/data/monsters';
 import {
   MONSTER_TYPES,
@@ -304,6 +313,27 @@ export function QuestPanel({ store, only }: { store: EditorStore; only?: QuestPa
                 multiline
                 onSave={(text) => st.apply((q) => updateNpc(q, n.id, { text }))}
               />
+              {(() => {
+                const libDef = lib.companions.find((x) => x.id === originOf(n));
+                if (!libDef || !companionDiffersFromLibrary(quest, libDef, n.id)) return null;
+                return (
+                  <>
+                    <p className="ed-note" data-testid="companion-newer">
+                      {t(
+                        'editor.QuestPanel.theLibraryHasADifferentCompanion',
+                        'The library has a different version of {name}. Updating sets its name, Defend, Body and text. Its square, Move and Attack stay.',
+                        { name: n.name },
+                      )}
+                    </p>
+                    <button
+                      className="btn alt"
+                      onClick={() => st.apply((q) => updateNpcFromCompanion(q, libDef, n.id))}
+                    >
+                      {t('editor.QuestPanel.updateFromTheLibrary', 'Update from the library')}
+                    </button>
+                  </>
+                );
+              })()}
             </div>
           ))}
           <p className="ed-note">
@@ -395,6 +425,27 @@ export function QuestPanel({ store, only }: { store: EditorStore; only?: QuestPa
                 >
                   {t('editor.QuestPanel.edit', 'Edit')}
                 </button>
+                {(() => {
+                  const libDef = lib.abilities.find((x) => x.id === originOf(a));
+                  if (!libDef || !abilityDiffersFromLibrary(quest, libDef, a.id)) return null;
+                  return (
+                    <>
+                      <p className="ed-note" data-testid="ability-newer">
+                        {t(
+                          'editor.QuestPanel.theLibraryHasADifferentVersion',
+                          'The library has a different version of {name}. This quest keeps its own copy until you update it.',
+                          { name: a.name },
+                        )}
+                      </p>
+                      <button
+                        className="btn alt"
+                        onClick={() => st.apply((q) => updateAbilityFromLibrary(q, libDef, a.id))}
+                      >
+                        {t('editor.QuestPanel.updateFromTheLibrary', 'Update from the library')}
+                      </button>
+                    </>
+                  );
+                })()}
               </li>
             ))}
             {quest.spellDefs.map((sp) => (
@@ -412,6 +463,27 @@ export function QuestPanel({ store, only }: { store: EditorStore; only?: QuestPa
                 >
                   {t('editor.QuestPanel.edit', 'Edit')}
                 </button>
+                {(() => {
+                  const libDef = lib.spells.find((x) => x.id === originOf(sp));
+                  if (!libDef || !spellDiffersFromLibrary(quest, libDef, sp.id)) return null;
+                  return (
+                    <>
+                      <p className="ed-note" data-testid="spell-newer">
+                        {t(
+                          'editor.QuestPanel.theLibraryHasADifferentVersion',
+                          'The library has a different version of {name}. This quest keeps its own copy until you update it.',
+                          { name: sp.name },
+                        )}
+                      </p>
+                      <button
+                        className="btn alt"
+                        onClick={() => st.apply((q) => updateSpellFromLibrary(q, libDef, sp.id))}
+                      >
+                        {t('editor.QuestPanel.updateFromTheLibrary', 'Update from the library')}
+                      </button>
+                    </>
+                  );
+                })()}
               </li>
             ))}
           </ul>

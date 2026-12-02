@@ -199,6 +199,8 @@ export function updateSpell(q: Quest, id: string, patch: SpellInput): EditResult
     v === undefined ? cur : v === null ? undefined : v.trim() || undefined;
   const next = clean({
     id,
+    // the library item it came from stays (decision 117)
+    libraryId: s.libraryId,
     name,
     text: pick(s.text, patch.text),
     tags,

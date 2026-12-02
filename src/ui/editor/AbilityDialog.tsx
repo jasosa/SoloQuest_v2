@@ -3,7 +3,7 @@ import { useModal } from '../shared/useModal';
 import { useStore } from 'zustand';
 import { removeAbility, updateAbility } from '../../engine/editor';
 import { useLibrary } from '../designer/LibraryContext';
-import type { AbilityDefData } from '../../engine/quest/schema';
+import type { Quest } from '../../engine/quest/schema';
 import type { EditorStore } from './editorStore';
 import { t } from '../../i18n/t';
 
@@ -23,7 +23,7 @@ export function AbilityDialog({ store }: { store: EditorStore }) {
   return a ? <AbilityForm key={a.id} store={store} a={a} /> : null;
 }
 
-function AbilityForm({ store, a }: { store: EditorStore; a: AbilityDefData }) {
+function AbilityForm({ store, a }: { store: EditorStore; a: Quest['abilityDefs'][number] }) {
   const { quest } = useStore(store);
   const st = store.getState();
   const box = useRef<HTMLDivElement>(null);
@@ -100,15 +100,18 @@ function AbilityForm({ store, a }: { store: EditorStore; a: AbilityDefData }) {
           <button
             className="btn alt"
             data-testid="save-in-library"
-            onClick={() =>
+            onClick={() => {
+              // where the quest copy came from is not part of a library item
+              const { libraryId: _from, ...own } = a;
+              void _from;
               void lib
-                .save('ability', { ...a, name: name.trim(), text: text.trim(), kind })
+                .save('ability', { ...own, name: name.trim(), text: text.trim(), kind })
                 .then((m) =>
                   setSaved(
                     m || t('editor.AbilityDialog.savedInTheLibrary', 'Saved in the library.'),
                   ),
-                )
-            }
+                );
+            }}
           >
             {t('editor.AbilityDialog.saveInTheLibrary', 'Save in the library')}
           </button>

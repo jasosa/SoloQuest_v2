@@ -6,13 +6,13 @@ The Designer works on three layers, each on top of the one below:
 
 1. **Core.** Ships with the app. Built by the owner with the Designer. It includes the expansions the owner delivers (Frozen Horror and later ones) as groups of Core items, each tagged with its `expansion` ("base" or the expansion name). Users read it and use it; they cannot change it.
 2. **My library.** What a person makes in their own browser, on top of Core. It can use Core items or start from them, and it can be exported and imported as a file.
-3. **Quest.** What a quest uses, copied into the quest file so it works on any device. It can differ from the layer below (the "Update from the library" button brings it back in step).
+3. **Quest.** What a quest uses, copied into the quest file so it works on any device. It can differ from the layer below (the "Update from the library" button brings it back in step). A copy that got another id in the quest keeps the Library id in `libraryId` (decision 117), so it can still be updated.
 
 ## Rules of the stack
 
 - **Lookup order**: Quest, then My library, then Core. The first layer that has the item (by kind and id) wins.
 - **Editing an item of a lower layer** makes a copy in the layer you work in (Core to My library, My library to Quest). It never changes the layer below.
-- **Update goes one layer up**: a quest updates from My library or Core; My library updates from Core.
+- **Update goes one layer up**: a quest updates from My library or Core; My library updates from Core. A quest copy belongs to the Library item named by its `libraryId`, else to the item with its own id (decision 117).
 - **Every item has an `origin`**: `official` (the game and its expansions, always the case for Core) or `fan-made` (everything else). An item with no origin is fan-made. Core items are shown as official and cannot be set otherwise.
 - **Owner mode** (a switch in the Designer, kept on this device): only in owner mode Core can be changed, and only then can an item of My library be called official. The development build is in owner mode by default.
 

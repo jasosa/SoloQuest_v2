@@ -9,6 +9,7 @@ import {
   setMonsterEnemyFromLibrary,
   carrierType,
   enemyDiffersFromLibrary,
+  originOf,
   spellChanged,
   updateEnemyFromLibrary,
   updateMonster,
@@ -316,10 +317,11 @@ export function MonsterEnemy({ store, monster }: { store: EditorStore; monster: 
   const { quest } = useStore(store);
   const st = store.getState();
   const lib = useLibrary();
-  const mine = new Set(quest.enemyDefs.map((e) => e.id));
+  // a library enemy the quest has a copy of (under any id) is not offered again
+  const mine = new Set(quest.enemyDefs.map((e) => originOf(e)));
   const fromLib = lib.addable.enemies.filter((e) => !mine.has(e.id));
   const current = quest.enemyDefs.find((e) => e.id === monster.enemy);
-  const libraryVersion = lib.enemies.find((e) => e.id === monster.enemy);
+  const libraryVersion = current && lib.enemies.find((e) => e.id === originOf(current));
 
   return (
     <section data-testid="monster-enemy">
@@ -371,7 +373,7 @@ export function MonsterEnemy({ store, monster }: { store: EditorStore; monster: 
           )}
         </select>
       </label>
-      {current && libraryVersion && enemyDiffersFromLibrary(quest, libraryVersion) && (
+      {current && libraryVersion && enemyDiffersFromLibrary(quest, libraryVersion, current.id) && (
         <>
           <p className="ed-note" data-testid="enemy-newer">
             {t(
@@ -384,10 +386,12 @@ export function MonsterEnemy({ store, monster }: { store: EditorStore; monster: 
             className="btn alt"
             onClick={() =>
               st.apply((q) =>
-                updateEnemyFromLibrary(q, libraryVersion, {
-                  abilities: lib.abilities,
-                  spells: lib.spells,
-                }),
+                updateEnemyFromLibrary(
+                  q,
+                  libraryVersion,
+                  { abilities: lib.abilities, spells: lib.spells },
+                  current.id,
+                ),
               )
             }
           >

@@ -28,12 +28,19 @@ import {
   isSpellTag,
 } from '../../engine/data/spells';
 import {
+  abilityDiffersFromLibrary,
+  companionDiffersFromLibrary,
   enemyDiffersFromLibrary,
   keepCoreItemInQuest,
+  refreshAbilityInQuest,
+  refreshCompanionInQuest,
   refreshEnemyInQuest,
+  refreshSpellInQuest,
+  spellDiffersFromLibrary,
 } from '../../engine/editor/library';
 import { usageOf, type UsageKind, type UsageRow } from '../../engine/editor/usage';
 import {
+  CompanionDefSchema,
   EnemyDefSchema,
   MONSTER_TYPES,
   type Origin,
@@ -781,24 +788,93 @@ export function DesignerBody({ store, quests, updateQuests }: DesignerBodyProps)
     kind === 'ability' || kind === 'spell' || kind === 'enemy' ? kind : null;
   useEffect(() => {
     let live = true;
-    if (!quests || !selected || !usageKind) return;
+    if (!quests || !selected || !(usageKind || kind === 'companion')) return;
     void quests().then((qs) => {
       if (live) {
-        setUsage(usageOf(usageKind, selected, qs));
+        if (usageKind) setUsage(usageOf(usageKind, selected, qs));
         setQuestList(qs);
       }
     });
     return () => {
       live = false;
     };
-  }, [quests, selected, usageKind]);
+  }, [quests, selected, usageKind, kind]);
 
-  // The selected enemy as the quests would copy it, and how many quests hold a different copy.
+  // The selected item as the quests would copy it, and how many quests hold a different copy.
   const parsedEnemy = kind === 'enemy' && sel ? EnemyDefSchema.safeParse(sel.data) : undefined;
   const enemyDef = parsedEnemy?.success ? parsedEnemy.data : undefined;
+  const parsedCompanion =
+    kind === 'companion' && sel ? CompanionDefSchema.safeParse(sel.data) : undefined;
+  const companionDef = parsedCompanion?.success ? parsedCompanion.data : undefined;
+  // the engine leaves out the Library-only core flag when it compares and copies
+  const abilityDef =
+    kind === 'ability' && sel ? (sel.data as unknown as AbilityDefData) : undefined;
+  const spellDef = kind === 'spell' && sel ? (sel.data as unknown as SpellDefData) : undefined;
+  const refresher: ((q: Quest) => Quest | undefined) | undefined = enemyDef
+    ? (q) =>
+        refreshEnemyInQuest(q, enemyDef, {
+          abilities: items
+            .filter((i) => i.kind === 'ability')
+            .map((i) => i.data as unknown as AbilityDefData),
+          spells: items
+            .filter((i) => i.kind === 'spell')
+            .map((i) => i.data as unknown as SpellDefData),
+        })
+    : companionDef
+      ? (q) => refreshCompanionInQuest(q, companionDef)
+      : abilityDef
+        ? (q) => refreshAbilityInQuest(q, abilityDef)
+        : spellDef
+          ? (q) => refreshSpellInQuest(q, spellDef)
+          : undefined;
   const outdated = enemyDef
     ? questList.filter((q) => enemyDiffersFromLibrary(q.quest, enemyDef)).length
-    : 0;
+    : companionDef
+      ? questList.filter((q) => companionDiffersFromLibrary(q.quest, companionDef)).length
+      : abilityDef
+        ? questList.filter((q) => abilityDiffersFromLibrary(q.quest, abilityDef)).length
+        : spellDef
+          ? questList.filter((q) => spellDiffersFromLibrary(q.quest, spellDef)).length
+          : 0;
+  const updateAll =
+    updateQuests && refresher ? (
+      <>
+        <p className="fr-help" data-testid="dz-outdated">
+          {outdated === 0
+            ? t('designer.DesignerScreen.everyQuestHasThis', 'Every quest has this version.')
+            : t('designer.DesignerScreen.nQuestsHaveAnOlderCopy', '{n} quest{v1} an older copy.', {
+                n: outdated,
+                v1: outdated === 1 ? ' has' : 's have',
+              })}
+        </p>
+        {kind === 'companion' && (
+          <p className="fr-help">
+            {t(
+              'designer.DesignerScreen.companionUpdateKeeps',
+              'An update sets name, Defend, Body and text. The character keeps its square, Move and Attack.',
+            )}
+          </p>
+        )}
+        <button
+          className="btn alt"
+          data-testid="dz-update-all"
+          disabled={outdated === 0}
+          onClick={() => {
+            void updateQuests(refresher).then((n) => {
+              setMessage(
+                t('designer.DesignerScreen.updatedInQuest', 'Updated in {n} quest{v1}.', {
+                  n,
+                  v1: n === 1 ? '' : 's',
+                }),
+              );
+              void quests?.().then((qs) => setQuestList(qs));
+            });
+          }}
+        >
+          {t('designer.DesignerScreen.updateInAllQuests', 'Update in all quests')}
+        </button>
+      </>
+    ) : null;
 
   const pick = (id: string | null) => {
     setSelected(id);
@@ -904,7 +980,9 @@ export function DesignerBody({ store, quests, updateQuests }: DesignerBodyProps)
   /** What taking the selected Core item out of Core would touch: your quests and the bundled ones. */
   const askDelete = async () => {
     if (!sel || !isCore || !owner || builtIn(kind, sel.id)) return;
-    const own = usageKind && quests ? usageOf(usageKind, sel.id, await quests()) : [];
+    // a quest with its own copy under another id does not need the Core item
+    const own =
+      usageKind && quests ? usageOf(usageKind, sel.id, await quests(), { copies: false }) : [];
     const bundled = usageKind
       ? usageOf(
           usageKind,
@@ -933,10 +1011,8 @@ export function DesignerBody({ store, quests, updateQuests }: DesignerBodyProps)
     if ((kind === 'ability' || kind === 'spell') && updateQuests && data) {
       const def = (kind === 'ability' ? CORE_ABILITIES : CORE_SPELLS).find((x) => x.id === id);
       if (def) {
-        const { core: _core, ...plain } = def as typeof def & { core?: boolean };
-        void _core;
         await updateQuests((q) => {
-          const next = keepCoreItemInQuest(q, kind, plain as never);
+          const next = keepCoreItemInQuest(q, kind, def as never);
           return next === q ? undefined : next;
         });
       }
@@ -1866,47 +1942,12 @@ export function DesignerBody({ store, quests, updateQuests }: DesignerBodyProps)
                         ))}
                       </ul>
                     )}
-                    {kind === 'enemy' && updateQuests && enemyDef && (
-                      <>
-                        <p className="fr-help" data-testid="dz-outdated">
-                          {outdated === 0
-                            ? t(
-                                'designer.DesignerScreen.everyQuestHasThis',
-                                'Every quest has this version.',
-                              )
-                            : `${outdated} quest${outdated === 1 ? ' has' : 's have'} an older copy.`}
-                        </p>
-                        <button
-                          className="btn alt"
-                          data-testid="dz-update-all"
-                          disabled={outdated === 0}
-                          onClick={() => {
-                            const libContent = {
-                              abilities: items
-                                .filter((i) => i.kind === 'ability')
-                                .map((i) => i.data as unknown as AbilityDefData),
-                              spells: items
-                                .filter((i) => i.kind === 'spell')
-                                .map((i) => i.data as unknown as SpellDefData),
-                            };
-                            void updateQuests((q) =>
-                              refreshEnemyInQuest(q, enemyDef, libContent),
-                            ).then((n) => {
-                              setMessage(
-                                t(
-                                  'designer.DesignerScreen.updatedInQuest',
-                                  'Updated in {n} quest{v1}.',
-                                  { n, v1: n === 1 ? '' : 's' },
-                                ),
-                              );
-                              void quests?.().then((qs) => setQuestList(qs));
-                            });
-                          }}
-                        >
-                          {t('designer.DesignerScreen.updateInAllQuests', 'Update in all quests')}
-                        </button>
-                      </>
-                    )}
+                    {updateAll}
+                  </Panel>
+                )}
+                {kind === 'companion' && (
+                  <Panel title={t('designer.DesignerScreen.usedIn', 'Used in')} testId="dz-used">
+                    {updateAll}
                   </Panel>
                 )}
                 <div className="lib-actions">
