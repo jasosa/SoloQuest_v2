@@ -503,35 +503,40 @@ export function QuestPanel({ store, only }: { store: EditorStore; only?: QuestPa
                           ? t('editor.QuestPanel.noMonsterUsesIt', 'No monster uses it.')
                           : `${n} monster${n === 1 ? '' : 's'} use it.`}
                       </p>
-                      <button
-                        className="chip"
-                        aria-label={t('editor.QuestPanel.removeEnemy', 'Remove enemy {id}', {
-                          id: e.id,
-                        })}
-                        onClick={() => st.apply((q) => removeEnemy(q, e.id))}
-                      >
-                        {n === 0
-                          ? t('editor.QuestPanel.remove', 'Remove')
-                          : t(
-                              'editor.QuestPanel.removeKeepItsMonsters',
-                              'Remove, keep its monsters as plain ones',
-                            )}
-                      </button>
-                      {n > 0 && (
+                      <div className="ed-ctl ed-ctl-wrap">
                         <button
                           className="chip"
-                          aria-label={t(
-                            'editor.QuestPanel.removeEnemyWithIts',
-                            'Remove enemy {id} with its monsters',
-                            { id: e.id },
-                          )}
-                          onClick={() =>
-                            st.apply((q) => removeEnemy(q, e.id, { withMonsters: true }))
-                          }
+                          aria-label={t('editor.QuestPanel.removeEnemy', 'Remove enemy {id}', {
+                            id: e.id,
+                          })}
+                          onClick={() => st.apply((q) => removeEnemy(q, e.id))}
                         >
-                          {t('editor.QuestPanel.removeWithItsMonsters', 'Remove with its monsters')}
+                          {n === 0
+                            ? t('editor.QuestPanel.remove', 'Remove')
+                            : t(
+                                'editor.QuestPanel.removeKeepItsMonsters',
+                                'Remove, keep its monsters as plain ones',
+                              )}
                         </button>
-                      )}
+                        {n > 0 && (
+                          <button
+                            className="chip"
+                            aria-label={t(
+                              'editor.QuestPanel.removeEnemyWithIts',
+                              'Remove enemy {id} with its monsters',
+                              { id: e.id },
+                            )}
+                            onClick={() =>
+                              st.apply((q) => removeEnemy(q, e.id, { withMonsters: true }))
+                            }
+                          >
+                            {t(
+                              'editor.QuestPanel.removeWithItsMonsters',
+                              'Remove with its monsters',
+                            )}
+                          </button>
+                        )}
+                      </div>
                     </li>
                   );
                 })}

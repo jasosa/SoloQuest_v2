@@ -698,6 +698,12 @@ li.warning .pr-bar {
   gap: 10px;
   align-items: center;
 }
+.ed-items li .ed-ctl-wrap {
+  flex-wrap: wrap;
+}
+.ed-items li .ed-ctl-wrap .chip {
+  min-height: 44px;
+}
 .ed-items li .ed-edit,
 .ed-items li > .ed-edit {
   grid-column: 1 / span 2;
