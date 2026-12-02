@@ -1,6 +1,7 @@
 import { FURNITURE_TYPES, MONSTER_TYPES, TRAP_KINDS } from '../../engine/quest/schema';
+import { tr } from '../../i18n/translate';
 import type { PackManifest } from './pack';
-import { OFFSET_MAX, SCALE_MAX, SCALE_MIN, TILE_KEYS } from './theme';
+import { BLOCK_SLOTS, DOOR_SLOTS, OFFSET_MAX, SCALE_MAX, SCALE_MIN, TILE_KEYS } from './theme';
 
 /**
  * Editing the knobs of a pack from the app (scale and offset of a picture). Pure functions on the
@@ -46,7 +47,12 @@ const NAMES: Readonly<Record<string, string>> = {
   weaponsRack: 'Weapons rack',
   fallingBlock: 'Falling block',
 };
+/** Translated names, read when asked (the language can change after this module loads). */
+const TRANSLATED: Readonly<Record<string, () => string>> = {
+  falseDoor: () => tr('theme.tune.falseDoor', 'False door'),
+};
 const nice = (key: string): string =>
+  TRANSLATED[key]?.() ??
   NAMES[key] ??
   key.charAt(0).toUpperCase() +
     key
@@ -61,8 +67,8 @@ export function adjustableSlots(m: PackManifest): SlotRef[] {
     out.push({ id: `${group}.${key}`, group, key, label });
   for (const t of MONSTER_TYPES) if (m.monster?.[t]) add('monster', t, nice(t));
   for (const t of FURNITURE_TYPES) if (m.furniture?.[t]) add('furniture', t, nice(t));
-  for (const k of ['closed', 'open', 'secret'] as const) if (m.door?.[k]) add('door', k, nice(k));
-  for (const k of ['single', 'double'] as const) if (m.block?.[k]) add('block', k, nice(k));
+  for (const k of DOOR_SLOTS) if (m.door?.[k]) add('door', k, nice(k));
+  for (const k of BLOCK_SLOTS) if (m.block?.[k]) add('block', k, nice(k));
   for (const k of ['armed', ...TRAP_KINDS] as const) if (m.trap?.[k]) add('trap', k, nice(k));
   for (const k of Object.keys(m.enemy ?? {})) add('enemy', k, nice(k));
   for (const k of ['ironEntry', 'woodenExit'] as const)

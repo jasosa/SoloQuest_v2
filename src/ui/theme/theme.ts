@@ -102,14 +102,25 @@ export interface TilePicture {
   readonly offset?: readonly [number, number];
 }
 
+/**
+ * The door pictures. `falseDoor` is seen only where a false door is known to be false (Zargon view
+ * before the heroes see it, the editor map); in play the heroes see it as a closed door.
+ */
+export const DOOR_SLOTS = ['closed', 'open', 'secret', 'falseDoor'] as const;
+export type DoorSlot = (typeof DOOR_SLOTS)[number];
+
+/** Blocked squares: one square, and two side by side. A larger block is drawn square by square. */
+export const BLOCK_SLOTS = ['single', 'double'] as const;
+export type BlockSlot = (typeof BLOCK_SLOTS)[number];
+
 /** The size of a monster token, in px at 34 px a square: a little less than one square. */
 export const TOKEN_SIZE = 32;
 
 /** The adjustments of the pictures of a theme, by slot. Only slots that have one are listed. */
 export interface ThemeTune {
   readonly monster?: Readonly<Partial<Record<MonsterType, Tune>>>;
-  readonly door?: Readonly<Partial<Record<'closed' | 'open' | 'secret', Tune>>>;
-  readonly block?: Readonly<Partial<Record<'single' | 'double', Tune>>>;
+  readonly door?: Readonly<Partial<Record<DoorSlot, Tune>>>;
+  readonly block?: Readonly<Partial<Record<BlockSlot, Tune>>>;
   readonly trap?: Readonly<Partial<Record<TrapSlot, Tune>>>;
   readonly enemy?: Readonly<Partial<Record<string, Tune>>>;
   readonly edgeDoor?: Readonly<Partial<Record<EdgeDoorSlot, Tune>>>;
@@ -145,6 +156,8 @@ export interface Theme {
     readonly open?: string;
     /** Seen by Zargon only: a door the heroes have not found yet. */
     readonly secret?: string;
+    /** A false door where it is known to be false (Zargon view, editor). Without it: a cross. */
+    readonly falseDoor?: string;
   };
   /**
    * The whole token of each monster type (its own frame included). An enemy's own image from
@@ -152,7 +165,7 @@ export interface Theme {
    */
   readonly monster?: Readonly<Partial<Record<MonsterType, string>>>;
   /** Blocked squares: one square, and two squares side by side. */
-  readonly block?: { readonly single?: string; readonly double?: string };
+  readonly block?: Readonly<Partial<Record<BlockSlot, string>>>;
   /**
    * Traps. `armed` is what the heroes see before a trap springs (its kind stays hidden). A picture per
    * kind is shown once it is known: a sprung pit, a fallen block, and, for Zargon, every trap.

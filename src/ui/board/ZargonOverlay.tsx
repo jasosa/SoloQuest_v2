@@ -105,8 +105,16 @@ export function ZargonOverlay({ level, state }: { level: Level; state: GameState
     const cy = (vertical ? ey + 0.5 : ey) * S;
     const w = vertical ? 10 : 24;
     const h = vertical ? 24 : 10;
-    const piece = doorPiece(theme, d.kind === 'secret' ? 'secret' : 'closed', cx, cy, vertical, S);
-    if (piece && d.kind !== 'false')
+    // a false door has its own picture here (Zargon knows it is false), or keeps its cross
+    const piece = doorPiece(
+      theme,
+      d.kind === 'secret' ? 'secret' : d.kind === 'false' ? 'falseDoor' : 'closed',
+      cx,
+      cy,
+      vertical,
+      S,
+    );
+    if (piece)
       return (
         <g key={`zd${d.id}`} data-zdoor={d.id} data-kind={d.kind}>
           {piece}

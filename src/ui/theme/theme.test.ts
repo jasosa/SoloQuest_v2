@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { board } from '../../engine/board/board';
-import { cornerTurn, isThemeToken, needsTurn, tileFor, tuned } from './theme';
+import type { ReactElement } from 'react';
+import { doorPiece } from './draw';
+import {
+  cornerTurn,
+  isThemeToken,
+  mergeThemes,
+  needsTurn,
+  tileFor,
+  tuned,
+  type Theme,
+} from './theme';
 
 describe('tileFor', () => {
   it('gives nothing when there are no tiles', () => {
@@ -100,5 +110,36 @@ describe('tuned (scale and offset of a picture)', () => {
       width: 30,
       height: 30,
     });
+  });
+});
+
+describe('false door slot', () => {
+  it('merges slot by slot: an expansion false door keeps the core closed door', () => {
+    const core: Theme = { id: 'c', name: 'C', door: { closed: 'c.png', falseDoor: 'cf.png' } };
+    const box: Theme = { id: 'x', name: 'X', door: { falseDoor: 'xf.png' } };
+    expect(mergeThemes(core, box).door).toEqual({ closed: 'c.png', falseDoor: 'xf.png' });
+  });
+
+  it('is drawn like a closed door: centred on the wall edge, one square by the door thickness, stretched', () => {
+    const theme: Theme = { id: 't', name: 'T', door: { falseDoor: 'f.png' } };
+    const el = doorPiece(theme, 'falseDoor', 100, 200, false, 34) as ReactElement<{
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      preserveAspectRatio: string;
+      transform?: string;
+    }>;
+    expect(el.props).toMatchObject({ x: 83, y: 193, width: 34, height: 14 });
+    expect(el.props.preserveAspectRatio).toBe('none');
+    expect(el.props.transform).toBeUndefined();
+    const vertical = doorPiece(theme, 'falseDoor', 100, 200, true, 34) as ReactElement<{
+      transform?: string;
+    }>;
+    expect(vertical.props.transform).toBe('rotate(90 100 200)');
+    // no picture: null, and the boards keep the cross
+    expect(
+      doorPiece({ id: 'c', name: 'C', door: { closed: 'c.png' } }, 'falseDoor', 0, 0, false, 34),
+    ).toBeNull();
   });
 });

@@ -1,6 +1,7 @@
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { readPack, themeFromPack, writePack, PACK_MAX_BYTES } from './pack';
+import { PackManifestSchema, readPack, themeFromPack, writePack, PACK_MAX_BYTES } from './pack';
+import { BLOCK_SLOTS, DOOR_SLOTS } from './theme';
 
 // The first bytes of real files are enough: the reader checks the signature, not the whole picture.
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]);
@@ -153,5 +154,31 @@ describe('writePack and themeFromPack', () => {
       spear: 'blob:spear.png',
     });
     expect(theme.rock).toBeUndefined();
+  });
+
+  it('reads a false door picture, with its scale and offset, and needs its file', () => {
+    const m = {
+      ...manifest,
+      door: { closed: 'door.png', falseDoor: { file: 'false.png', scale: 1.2, offset: [0, 0.1] } },
+    };
+    const r = readPack(zip(m, { 'false.png': PNG }));
+    if (!r.ok) throw new Error(r.message);
+    expect(Object.keys(r.pack.files)).toContain('false.png');
+    const theme = themeFromPack(r.pack, (f) => `blob:${f}`);
+    expect(theme.door).toEqual({ closed: 'blob:door.png', falseDoor: 'blob:false.png' });
+    expect(theme.tune?.door).toEqual({ falseDoor: { scale: 1.2, offset: [0, 0.1] } });
+    // the picture must be in the pack
+    expect(readPack(zip(m))).toEqual({
+      ok: false,
+      message: 'The picture false.png is missing from the pack.',
+    });
+  });
+});
+
+describe('PackManifestSchema', () => {
+  it('has exactly the door and block slots the theme draws', () => {
+    const shape = PackManifestSchema.shape;
+    expect(Object.keys(shape.door.unwrap().shape)).toEqual([...DOOR_SLOTS]);
+    expect(Object.keys(shape.block.unwrap().shape)).toEqual([...BLOCK_SLOTS]);
   });
 });

@@ -114,6 +114,8 @@ export const PackManifestSchema = z
         closed: SlotSchema.optional(),
         open: SlotSchema.optional(),
         secret: SlotSchema.optional(),
+        /** A false door, where it is known to be false (Zargon view, editor). */
+        falseDoor: SlotSchema.optional(),
       })
       .optional(),
     block: z.object({ single: SlotSchema.optional(), double: SlotSchema.optional() }).optional(),
@@ -204,9 +206,8 @@ export function manifestFiles(m: PackManifest): string[] {
     ...(m.corridor ?? []),
     m.rock,
     m.wall,
-    ...[m.door?.closed, m.door?.open, m.door?.secret, m.block?.single, m.block?.double].map(
-      (s) => s && fileOf(s),
-    ),
+    ...Object.values(m.door ?? {}).map((s) => s && fileOf(s)),
+    ...Object.values(m.block ?? {}).map((s) => s && fileOf(s)),
     ...Object.values(m.trap ?? {}).map((s) => s && fileOf(s)),
     ...Object.values(m.monster ?? {}).map((s) => s && fileOf(s)),
     ...Object.values(m.enemy ?? {}).map((s) => s && fileOf(s)),

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { setActiveStrings } from '../../i18n/translate';
 import { checkPack } from './check';
 import type { PackManifest } from './pack';
 
@@ -99,6 +100,52 @@ describe('checkPack', () => {
     expect(r.warnings[0]).toMatch(/monster goblin: .*shown about 64 px wide.*about 128 px/);
   });
 
+  it('lists the false door as an empty slot until the pack has it', () => {
+    expect(checkPack(base, {}).missing).toContain('door falseDoor');
+    const r = checkPack({ ...base, door: { falseDoor: 'x.png' } }, { 'x.png': { w: 68, h: 28 } });
+    expect(r.missing).not.toContain('door falseDoor');
+    expect(r.warnings).toEqual([]);
+    // a false door is shown one square wide, like the other doors
+    const small = checkPack(
+      { ...base, door: { falseDoor: 'x.png' } },
+      { 'x.png': { w: 20, h: 8 } },
+    );
+    expect(small.warnings).toEqual([expect.stringMatching(/^door falseDoor: 20 x 8 px/)]);
+  });
+
+  it('warns when a furniture picture is not the shape of its cells (more than 10% off)', () => {
+    const m: PackManifest = { ...base, furniture: { table: { file: 't.png', cells: [3, 2] } } };
+    // 3 : 2 is 1.5; 1.6 is 6.7% off, 1.7 is 13.3% off
+    expect(checkPack(m, { 't.png': { w: 240, h: 150 } }).warnings).toEqual([]);
+    expect(checkPack(m, { 't.png': { w: 255, h: 150 } }).warnings).toEqual([
+      'furniture table: 255 x 150 px is not the shape of its cells (3 x 2 squares), so it does not fill its squares.',
+    ]);
+    // a picture drawn upright with cells [2, 3] that is landscape is off too
+    const upright: PackManifest = {
+      ...base,
+      furniture: { table: { file: 't.png', cells: [2, 3] } },
+    };
+    expect(checkPack(upright, { 't.png': { w: 300, h: 200 } }).warnings).toHaveLength(1);
+    expect(checkPack(upright, { 't.png': { w: 200, h: 300 } }).warnings).toEqual([]);
+  });
+
+  it('warns when a furniture picture has no cells and is not square, but still uses it', () => {
+    const m: PackManifest = { ...base, furniture: { bookcase: { file: 'b.png' } } };
+    const r = checkPack(m, { 'b.png': { w: 204, h: 68 } });
+    expect(r.warnings).toEqual([
+      'furniture bookcase: 204 x 68 px is not square and has no cells, so it is not turned when a piece stands the other way. Add cells: its size in squares as drawn.',
+    ]);
+    expect(r.missing).not.toContain('furniture bookcase');
+    // square enough (within 10%): no warning
+    expect(checkPack(m, { 'b.png': { w: 140, h: 132 } }).warnings).toEqual([]);
+    // stairs turn by their corner, so they need no cells
+    const stairs: PackManifest = {
+      ...base,
+      furniture: { stairs: { file: 's.png', corner: 'topLeft' } },
+    };
+    expect(checkPack(stairs, { 's.png': { w: 204, h: 136 } }).warnings).toEqual([]);
+  });
+
   it('checks furniture against its footprint', () => {
     const m: PackManifest = {
       ...base,
@@ -109,5 +156,25 @@ describe('checkPack', () => {
     expect(checkPack(m, { 't.png': { w: 100, h: 66 } }).warnings.join(' ')).toMatch(
       /furniture table/,
     );
+  });
+});
+
+describe('checkPack, translated texts', () => {
+  it('words the furniture shape warnings in the active language', () => {
+    setActiveStrings({
+      'theme.check.furnitureNotShapeOfCells': 'T1 {type} {w} {h} {cw} {ch}',
+      'theme.check.furnitureNoCellsNotSquare': 'T2 {type} {w} {h}',
+    });
+    try {
+      const m: PackManifest = {
+        ...base,
+        furniture: { table: { file: 't.png', cells: [3, 2] }, bookcase: { file: 'b.png' } },
+      };
+      expect(
+        checkPack(m, { 't.png': { w: 300, h: 300 }, 'b.png': { w: 204, h: 68 } }).warnings,
+      ).toEqual(['T1 table 300 300 3 2', 'T2 bookcase 204 68']);
+    } finally {
+      setActiveStrings({});
+    }
   });
 });

@@ -42,6 +42,7 @@ export const TEST_BOARD_THEME: Theme = {
     closed: svg('#8a5a2b'),
     open: svg('#4a3a2a'),
     secret: svg('#7a2a7a'),
+    falseDoor: svg('#555555'),
   },
   monster: { orc: svg('#6a1b9a'), skeleton: svg('#eeeeee') },
   // orcs are drawn twice as big, to check the pack's scale

@@ -916,11 +916,15 @@ export function EditorBoard({
     const w = vertical ? 10 : 24;
     const h = vertical ? 24 : 10;
     const sel = selection?.kind === 'door' && selection.id === d.id;
-    // a texture pack gives a door its picture (a false door has none: it keeps its cross)
-    const doorArt =
-      d.kind === 'false'
-        ? null
-        : doorPiece(theme, d.kind === 'secret' ? 'secret' : 'closed', cx, cy, vertical, U);
+    // a texture pack gives a door its picture (a false door without a falseDoor picture keeps its cross)
+    const doorArt = doorPiece(
+      theme,
+      d.kind === 'secret' ? 'secret' : d.kind === 'false' ? 'falseDoor' : 'closed',
+      cx,
+      cy,
+      vertical,
+      U,
+    );
     doors.push(
       <g key={`d${d.id}`} data-door={d.id}>
         {sel && <circle cx={cx} cy={cy} r={20} fill={color.sel} className="selring" />}

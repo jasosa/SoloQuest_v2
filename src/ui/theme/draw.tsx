@@ -5,6 +5,7 @@ import {
   tileFor,
   tilePictureFor,
   tuned,
+  type DoorSlot,
   type EdgeDoorSlot,
   type Theme,
   type TileKey,
@@ -163,10 +164,14 @@ export function wallSegment(
   );
 }
 
-/** A door at (cx, cy), `size` px wide: the theme's picture, or null for the built-in drawing. */
+/**
+ * A door centered on its wall edge at (cx, cy), `size` px wide: the theme's picture, or null for the
+ * built-in drawing. Closed, open and false door pictures are stretched over one square by the door's
+ * thickness; a secret door keeps its proportions and stands with its bottom edge on the wall.
+ */
 export function doorPiece(
   theme: Theme,
-  kind: 'closed' | 'open' | 'secret',
+  kind: DoorSlot,
   cx: number,
   cy: number,
   vertical: boolean,

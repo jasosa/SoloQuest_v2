@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { setActiveStrings } from '../../i18n/translate';
 import { PackManifestSchema, type PackManifest } from './pack';
 import { adjustableSlots, isNoTune, NO_TUNE, tuneOfSlot, withTune } from './tune';
 
@@ -31,6 +32,28 @@ describe('adjustableSlots', () => {
   it('gives readable names', () => {
     const slots = adjustableSlots(manifest({ monster: { dreadWarrior: 'x.png' } }));
     expect(slots.find((s) => s.id === 'monster.dreadWarrior')?.label).toBe('Dread warrior');
+  });
+
+  it('lists the false door after the other doors, and it can be adjusted', () => {
+    const m = manifest({ door: { falseDoor: 'x.png', secret: 's.png' } });
+    const doors = adjustableSlots(m).filter((s) => s.group === 'door');
+    expect(doors.map((s) => [s.id, s.label])).toEqual([
+      ['door.secret', 'Secret'],
+      ['door.falseDoor', 'False door'],
+    ]);
+    const tuned = withTune(m, 'door.falseDoor', { scale: 1.25, offset: [0, -0.2] });
+    expect(tuned.door?.falseDoor).toEqual({ file: 'x.png', scale: 1.25, offset: [0, -0.2] });
+    expect(tuneOfSlot(tuned, 'door.falseDoor')).toEqual({ scale: 1.25, offset: [0, -0.2] });
+  });
+
+  it('names the false door in the active language', () => {
+    setActiveStrings({ 'theme.tune.falseDoor': 'Fausse porte' });
+    try {
+      const slots = adjustableSlots(manifest({ door: { falseDoor: 'x.png' } }));
+      expect(slots.find((x) => x.id === 'door.falseDoor')?.label).toBe('Fausse porte');
+    } finally {
+      setActiveStrings({});
+    }
   });
 });
 

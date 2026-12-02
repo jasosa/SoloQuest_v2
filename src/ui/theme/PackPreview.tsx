@@ -1,7 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { board } from '../../engine/board/board';
-import type { FurnitureDef, MonsterType } from '../../engine/quest/schema';
-import { MONSTER_TYPES, TRAP_KINDS } from '../../engine/quest/schema';
 import { Furniture } from '../board/Furniture';
 import { Dialog } from '../shared/Frame';
 import { color } from '../shared/tokens';
@@ -37,7 +35,21 @@ import {
   type SlotGroup,
   type SlotTune,
 } from './tune';
-import { OFFSET_MAX, SCALE_MAX, SCALE_MIN, type Theme, type TrapSlot } from './theme';
+import { OFFSET_MAX, SCALE_MAX, SCALE_MIN, type Theme } from './theme';
+import {
+  COLS,
+  OX,
+  OY,
+  ROWS,
+  SAMPLE_BLOCKS,
+  SAMPLE_DOORS,
+  SAMPLE_FURNITURE,
+  SAMPLE_MONSTERS,
+  SAMPLE_TRAPS,
+  U,
+  slotBox,
+  type Box,
+} from './previewSample';
 import { t } from '../../i18n/t';
 
 /**
@@ -45,93 +57,6 @@ import { t } from '../../i18n/t';
  * drawing code the game uses, a check of the pictures (too small, wrong shape for the board) and the
  * slots the pack leaves empty. It is how a pack author sees the result without opening a quest.
  */
-
-const U = 34; // a square, as on the real board
-/** The sample is the bottom left 14 x 9 squares of the real board; sample (0, 0) is board (1, 10). */
-const OX = 1;
-const OY = 10;
-const COLS = 14;
-const ROWS = 9;
-
-const at = (sx: number, sy: number) => [sx + OX, sy + OY] as const;
-
-/** A piece of furniture of `w` x `h` squares whose top left square is sample (sx, sy). */
-function piece(
-  id: string,
-  type: FurnitureDef['type'],
-  sx: number,
-  sy: number,
-  w: number,
-  h: number,
-): FurnitureDef {
-  const cells: [number, number][] = [];
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) cells.push([...at(sx + x, sy + y)]);
-  return { id, type, cells };
-}
-
-const SAMPLE_FURNITURE: FurnitureDef[] = [
-  piece('s-bookcase', 'bookcase', 0, 0, 3, 1),
-  piece('s-cupboard', 'cupboard', 4, 0, 3, 1),
-  piece('s-fireplace', 'fireplace', 8, 0, 3, 1),
-  piece('s-chest', 'chest', 12, 0, 1, 1),
-  piece('s-throne', 'throne', 13, 0, 1, 1),
-  piece('s-table', 'table', 0, 2, 3, 2),
-  piece('s-sorc', 'sorcerersTable', 4, 2, 3, 2),
-  piece('s-alch', 'alchemistsBench', 8, 2, 3, 2),
-  piece('s-rack', 'rack', 11, 2, 3, 2),
-  piece('s-stairs', 'stairs', 0, 4, 2, 2), // board (1, 14): the top left corner of the start room of quest 1
-  piece('s-tomb', 'tomb', 4, 5, 3, 2),
-  piece('s-weapons', 'weaponsRack', 8, 5, 3, 1),
-];
-
-const TRAP_SAMPLES: TrapSlot[] = ['armed', ...TRAP_KINDS];
-
-interface Box {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-const cellBox = (sx: number, sy: number, w = 1, h = 1): Box => ({
-  x: (sx + OX) * U,
-  y: (sy + OY) * U,
-  w: w * U,
-  h: h * U,
-});
-
-/** Where the picture of a slot sits in the sample (in board px), or null for a slot the sample does not show. */
-function slotBox(id: string): Box | null {
-  const [group, key = ''] = id.split('.');
-  if (group === 'furniture') {
-    const f = SAMPLE_FURNITURE.find((x) => x.type === key);
-    if (!f) return null;
-    const xs = f.cells.map((c) => c[0]);
-    const ys = f.cells.map((c) => c[1]);
-    const x0 = Math.min(...xs);
-    const y0 = Math.min(...ys);
-    return {
-      x: x0 * U,
-      y: y0 * U,
-      w: (Math.max(...xs) - x0 + 1) * U,
-      h: (Math.max(...ys) - y0 + 1) * U,
-    };
-  }
-  if (group === 'monster') {
-    const i = (MONSTER_TYPES as readonly string[]).indexOf(key);
-    return i < 0 ? null : cellBox(i, 7);
-  }
-  if (group === 'block')
-    return key === 'single' ? cellBox(10, 7) : key === 'double' ? cellBox(12, 7, 2, 1) : null;
-  if (group === 'door') {
-    const sx = ({ closed: 7, open: 8, secret: 9 } as Record<string, number>)[key];
-    return sx === undefined ? null : cellBox(sx, 8);
-  }
-  if (group === 'trap') {
-    const i = (TRAP_SAMPLES as readonly string[]).indexOf(key);
-    return i < 0 ? null : cellBox(i, 8);
-  }
-  return null;
-}
 
 /** The view that zooms in on a picture: a few squares around it, 3 wide for every 2 high. */
 function closeUpView(box: Box, cols = board.width, rows = board.height): string {
@@ -277,8 +202,6 @@ function Sample({
       {node}
     </g>
   );
-  const cx = (sx: number) => (sx + OX + 0.5) * U;
-  const cy = (sy: number) => (sy + OY + 0.5) * U;
   const nodes: ReactNode[] = [];
 
   // the floor
@@ -302,13 +225,13 @@ function Sample({
   for (const f of SAMPLE_FURNITURE)
     nodes.push(tag(`furniture.${f.type}`, f.id, <Furniture f={f} board={board} />));
 
-  // monsters, row 7
-  MONSTER_TYPES.forEach((t: MonsterType, i) => {
-    const x = cx(i);
-    const y = cy(7);
-    const href = theme.monster?.[t];
+  // monsters, row 9
+  for (const { type: mt, cell } of SAMPLE_MONSTERS) {
+    const x = (cell[0] + 0.5) * U;
+    const y = (cell[1] + 0.5) * U;
+    const href = theme.monster?.[mt];
     const item = href ? (
-      <image href={href} {...tokenBox(theme, t, x, y, U)} preserveAspectRatio="xMidYMid meet" />
+      <image href={href} {...tokenBox(theme, mt, x, y, U)} preserveAspectRatio="xMidYMid meet" />
     ) : (
       <g>
         <circle
@@ -328,93 +251,94 @@ function Sample({
           fontWeight={700}
           fontSize={11.5}
         >
-          {MONSTER_LETTER[t]}
+          {MONSTER_LETTER[mt]}
         </text>
       </g>
     );
-    nodes.push(tag(`monster.${t}`, `m${t}`, item));
-  });
+    nodes.push(tag(`monster.${mt}`, `m${mt}`, item));
+  }
 
-  // blocks, row 7 to the right of the monsters
-  const [bx1, by1] = at(10, 7);
-  nodes.push(
-    tag(
-      'block.single',
-      'b1',
-      squarePiece(theme, { group: 'block', key: 'single' }, bx1, by1, U, 'block') ?? (
-        <rect
-          x={bx1 * U + 2}
-          y={by1 * U + 2}
-          width={U - 4}
-          height={U - 4}
-          fill={color.white}
-          stroke={color.ink}
-          strokeWidth={1.5}
-        />
-      ),
-    ),
-  );
-  const dbl: [number, number][] = [
-    at(12, 7) as unknown as [number, number],
-    at(13, 7) as unknown as [number, number],
-  ];
-  nodes.push(
-    tag(
-      'block.double',
-      'b2',
-      blockPiece(theme, dbl, U, 'b2') ?? (
-        <g>
-          {dbl.map(([x, y]) => (
-            <rect
-              key={x}
-              x={x * U + 2}
-              y={y * U + 2}
-              width={U - 4}
-              height={U - 4}
-              fill={color.white}
-              stroke={color.ink}
-              strokeWidth={1.5}
-            />
-          ))}
-        </g>
-      ),
-    ),
-  );
-
-  // doors, row 8: closed, open, secret, closed in a vertical wall
-  const doorBuiltIn = (key: string, x: number, y: number, vertical: boolean) => (
+  // blocks: a single square, two side by side, two standing (as play draws them)
+  const blockSquare = (x: number, y: number) => (
     <rect
-      key={key}
-      x={x - (vertical ? 5 : 12)}
-      y={y - (vertical ? 12 : 5)}
-      width={vertical ? 10 : 24}
-      height={vertical ? 24 : 10}
+      key={`${x},${y}`}
+      x={x * U + 2}
+      y={y * U + 2}
+      width={U - 4}
+      height={U - 4}
       fill={color.white}
       stroke={color.ink}
-      strokeWidth={1.6}
+      strokeWidth={1.5}
     />
   );
-  (
-    [
-      ['closed', 7, false],
-      ['open', 8, false],
-      ['secret', 9, false],
-      ['closed', 11, true],
-    ] as const
-  ).forEach(([kind, sx, vertical], i) => {
+  for (const b of SAMPLE_BLOCKS) {
+    const together = b.key === 'double' ? blockPiece(theme, b.cells, U, b.id) : null;
     nodes.push(
       tag(
-        `door.${kind}`,
-        `d${i}`,
-        doorPiece(theme, kind, cx(sx), cy(8), vertical, U) ??
-          doorBuiltIn(`d${i}`, cx(sx), cy(8), vertical),
+        `block.${b.key}`,
+        b.id,
+        together ?? (
+          <g>
+            {b.cells.map(([x, y]) => (
+              <g key={`${x},${y}`}>
+                {squarePiece(theme, { group: 'block', key: 'single' }, x, y, U, 'block') ??
+                  blockSquare(x, y)}
+              </g>
+            ))}
+          </g>
+        ),
       ),
     );
-  });
+  }
 
-  // traps, row 8
-  TRAP_SAMPLES.forEach((k, i) => {
-    const [x, y] = at(i, 8);
+  // doors on a short wall line: closed, open, secret and false door, then closed and secret in a vertical wall
+  for (const d of SAMPLE_DOORS) {
+    const x = d.ex * U;
+    const y = d.ey * U;
+    const v = d.vertical;
+    const builtIn = (
+      <g>
+        <rect
+          x={x - (v ? 5 : 12)}
+          y={y - (v ? 12 : 5)}
+          width={v ? 10 : 24}
+          height={v ? 24 : 10}
+          fill={d.kind === 'open' ? color.floor : color.white}
+          stroke={color.ink}
+          strokeWidth={1.6}
+          strokeDasharray={d.kind === 'secret' ? '3 2' : undefined}
+        />
+        {d.kind === 'falseDoor' && (
+          <path
+            d={`M ${x - 5} ${y - 5} L ${x + 5} ${y + 5} M ${x + 5} ${y - 5} L ${x - 5} ${y + 5}`}
+            stroke={color.ink}
+            strokeWidth={1.6}
+          />
+        )}
+      </g>
+    );
+    nodes.push(
+      tag(
+        `door.${d.kind}`,
+        d.id,
+        <g>
+          <line
+            x1={v ? x : x - U / 2}
+            y1={v ? y - U / 2 : y}
+            x2={v ? x : x + U / 2}
+            y2={v ? y + U / 2 : y}
+            stroke={color.ink}
+            strokeWidth={2.5}
+          />
+          {doorPiece(theme, d.kind, x, y, v, U) ?? builtIn}
+        </g>,
+      ),
+    );
+  }
+
+  // traps, row 10
+  for (const { key: k, cell } of SAMPLE_TRAPS) {
+    const [x, y] = cell;
     nodes.push(
       tag(
         `trap.${k}`,
@@ -443,7 +367,7 @@ function Sample({
         ),
       ),
     );
-  });
+  }
 
   return (
     <svg
@@ -825,8 +749,8 @@ export function PackPreview({
                   'Squares are 34 px; the real board shows them up to twice as big. Rows: enemy tokens and the block, then the entry and exit doors on a wall line and the ice tunnels, then the tiles at their size. Tap an enemy, door, tunnel or tile to adjust it.',
                 )
               : t(
-                  'theme.PackPreview.squaresAre34Px',
-                  'Squares are 34 px; the real board shows them up to twice as big. Rows: furniture, then monsters with a single block and a double block, then traps (hidden, pit, spear, falling block, chest, scripted) and doors (closed, open, secret, closed in a vertical wall). Tap a picture to adjust it.',
+                  'theme.PackPreview.squaresAre34PxSample',
+                  'Squares are 34 px; the real board shows them up to twice as big. From the top: furniture (one bookcase standing the other way), a double block standing, the stairs, doors on a wall line (closed, open, secret, false, then closed and secret in a vertical wall), monsters with a single and a double block, then traps (hidden, then one per kind). Tap a picture to adjust it.',
                 )}
           </p>
           {pack.manifest.board && (
