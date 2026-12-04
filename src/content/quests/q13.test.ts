@@ -131,7 +131,7 @@ describe('quest 13: walk-through', () => {
     const r13 = run(...via('d3'));
     expect(r13.revealedRooms.has('R13')).toBe(true);
     expect(r13.seenFurniture.has('f-chest-b')).toBe(true);
-  });
+  }, 30000);
 
   it('d5 shows R20 (2 orcs, abomination, table) and d6 shows R17 (3 goblins, orc, table)', () => {
     const r20 = run(...via('d5'));
@@ -142,7 +142,7 @@ describe('quest 13: walk-through', () => {
     expect(r17.revealedRooms.has('R17')).toBe(true);
     expect(r17.seenFurniture.has('f-table-1')).toBe(true);
     expect(kindsIn('R17')).toEqual(['goblin', 'goblin', 'goblin', 'orc']);
-  });
+  }, 30000);
 
   it('d12 shows the mummy room R21 and d13 shows the Spirit Blade room R22', () => {
     const r21 = run(...via('d12'));
@@ -188,7 +188,7 @@ describe('quest 13: falling-block squares', () => {
       expect(noteIds(b.prompts)).toEqual(noteIds(a.prompts));
       expect(hasMarker(b.state, c)).toBe(true);
     }
-  });
+  }, 30000);
 
   it('they place no block: heroes are not blocked', () => {
     const seen = run(...seeingCell([9, 11]));

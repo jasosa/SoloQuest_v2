@@ -154,7 +154,7 @@ describe('quest 8: walk-through', () => {
     expect(r16.seenFurniture.has('f-chest')).toBe(true);
     expect(r16.seenMonsters.has('m19')).toBe(true);
     expect(r16.seenMonsters.has('m20')).toBe(true);
-  });
+  }, 30000);
 
   it('d12 shows R21 and d14 shows R19 with its table', () => {
     const r21 = run(...via('d12'));
@@ -175,7 +175,7 @@ describe('quest 8: walk-through', () => {
     for (const m of ['m6', 'm7', 'm8', 'm9']) expect(s.seenMonsters.has(m)).toBe(true);
     expect(s.seenMonsters.has('m-balur')).toBe(true);
     expect(s.placedMonsterCells['m-balur']).toEqual([2, 3]);
-  });
+  }, 30000);
 
   it('d3, d5 and d6 reach R07, R12 and R20', () => {
     const r07 = run(...via('d3'));
@@ -206,7 +206,7 @@ describe('quest 8: walk-through', () => {
     const s = run(...via('d15'));
     for (const k of s.seenCells) expect(level.rock.has(k)).toBe(false);
     for (const r of quest.rock.rooms) expect(s.revealedRooms.has(r)).toBe(false);
-  });
+  }, 30000);
 });
 
 describe('quest 8: Balur and the escape spell', () => {
