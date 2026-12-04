@@ -242,9 +242,12 @@ export function tokenBox(
   cy: number,
   unit: number,
   enemy?: string,
+  own = false,
 ) {
-  const tune =
-    enemy !== undefined && theme.enemy?.[enemy] !== undefined
+  // an enemy's own picture is not the pack's: the pack's scale and shift do not apply to it
+  const tune = own
+    ? undefined
+    : enemy !== undefined && theme.enemy?.[enemy] !== undefined
       ? theme.tune?.enemy?.[enemy]
       : theme.tune?.monster?.[type];
   return tuned(cx, cy, TOKEN_SIZE, TOKEN_SIZE, unit, tune);

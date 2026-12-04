@@ -110,6 +110,17 @@ export function setBoxColor(id: string, color: string): void {
   listeners.forEach((l) => l());
 }
 
+/** Only the colours the player set in My collection, by pack id. Others keep a fixed colour. */
+export function useChosenBoxColors(): Readonly<Record<string, string>> {
+  return useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb);
+      return () => listeners.delete(cb);
+    },
+    () => colors,
+  );
+}
+
 /** The colour of every installed box, as an object that stays the same until a colour changes. */
 export function useBoxColors(installed: readonly string[]): Readonly<Record<string, string>> {
   const snapshot = useSyncExternalStore(

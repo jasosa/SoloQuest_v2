@@ -315,6 +315,9 @@ test.describe('notes engine on the dev fixture', () => {
     await page.waitForTimeout(900);
     // the Marsh Goblin: a picture on the token and in the roster, and the letter M in its code
     await expect(page.locator('[data-token-image]')).toHaveCount(1);
+    // the picture is the whole token: no fill circle behind it, no clip
+    await expect(page.locator('g.tok:has([data-token-image]) circle[r="13.5"]')).toHaveCount(0);
+    await expect(page.locator('[data-token-image]')).not.toHaveAttribute('clip-path', /.+/);
     const goblin = page.locator('.roster li', { hasText: 'Marsh Goblin' });
     await expect(goblin).toContainText('M1');
     await expect(goblin.locator('[data-coin-image]')).toHaveCount(1);

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { board } from '../../engine/board/board';
 import type { ReactElement } from 'react';
-import { doorPiece } from './draw';
+import { doorPiece, tokenBox } from './draw';
 import {
   cornerTurn,
   isThemeToken,
   mergeThemes,
+  monsterPicture,
   needsTurn,
   tileFor,
   tuned,
@@ -74,6 +75,25 @@ describe('isThemeToken', () => {
     expect(isThemeToken(theme, undefined, 'orc')).toBe(true);
     expect(isThemeToken(theme, 'data:own', 'orc')).toBe(false);
     expect(isThemeToken(theme, undefined, 'goblin')).toBe(false);
+  });
+});
+
+describe("an enemy's own picture is the whole token", () => {
+  const theme: Theme = {
+    id: 't',
+    name: 't',
+    monster: { orc: 'pack' },
+    tune: { monster: { orc: { scale: 2 } } },
+  };
+  it('wins over the pack picture, so no fill or rim is drawn', () => {
+    expect(monsterPicture(theme, 'data:own', 'orc')).toBe('data:own');
+    expect(monsterPicture(theme, undefined, 'orc')).toBe('pack');
+    expect(monsterPicture(theme, undefined, 'goblin')).toBeUndefined();
+  });
+  it('does not take the pack scale and shift', () => {
+    const own = tokenBox(theme, 'orc', 50, 50, 34, undefined, true);
+    const pack = tokenBox(theme, 'orc', 50, 50, 34);
+    expect(own.width).toBeLessThan(pack.width);
   });
 });
 

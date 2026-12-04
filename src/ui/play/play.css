@@ -715,6 +715,12 @@ header .goalline b {
   background-size: contain;
   background-repeat: no-repeat;
   background-color: transparent;
+  border-radius: 0;
+}
+/* a slain monster with a picture: the picture fades, as the plain coin turns --off */
+.roster li.dead .coin.pic {
+  filter: grayscale(1);
+  opacity: 0.5;
 }
 
 /* ---------- adding a monster in play (decision 66) ---------- */

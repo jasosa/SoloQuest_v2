@@ -44,8 +44,9 @@ import { addAction } from './addAction';
 import { doorOnMergeWall, mainOf, outlineSegments, roomAtCell } from './mergePick';
 import { useTheme } from '../theme/activeTheme';
 import { boxOfMonster, pictureTypeOf } from '../../engine/data/enemies';
-import { boxTokenFill } from '../shared/boxColor';
-import { isThemeToken, monsterPicture } from '../theme/theme';
+import { boxTokenFill, tokenTextOn } from '../shared/boxColor';
+import { useTokenFillContext } from '../boxBars';
+import { monsterPicture } from '../theme/theme';
 import {
   BoardArt,
   blockPiece,
@@ -219,6 +220,7 @@ export function EditorBoard({
     mergeRow,
   } = useStore(store);
   const theme = useTheme();
+  const fills = useTokenFillContext();
   const level = useMemo(() => buildLevel(quest), [quest]);
   const board = level.board;
   const svgRef = useRef<SVGSVGElement>(null);
@@ -1129,53 +1131,40 @@ export function EditorBoard({
     const cy = (m.cell[1] + 0.5) * U;
     const sel = selection?.kind === 'monster' && selection.id === m.id;
     const pt = pictureTypeOf(m, quest.enemyDefs);
+    const own = shownImage(quest, m);
+    const pic = monsterPicture(theme, own, pt, m.enemy);
     const bx = boxOfMonster(m, quest.enemyDefs);
+    const fill = boxTokenFill(bx, fills);
+    const rim = tokenTextOn(fill);
     things.push(
       <g key={`m${m.id}`} data-monster={m.id}>
         {sel && <circle cx={cx} cy={cy} r={19} fill={color.sel} className="selring" />}
-        {!isThemeToken(theme, shownImage(quest, m), pt, m.enemy) && (
+        {!pic && (
           <circle
             cx={cx}
             cy={cy}
             r={13.5}
-            fill={boxTokenFill(bx)}
-            stroke={color.tokenText}
+            fill={fill}
+            stroke={rim}
             strokeWidth={2}
             opacity={m.state === 'dormant' ? 0.55 : 1}
           />
         )}
-        {isThemeToken(theme, shownImage(quest, m), pt, m.enemy) ? (
+        {pic ? (
           <image
-            href={monsterPicture(theme, shownImage(quest, m), pt, m.enemy)}
-            {...tokenBox(theme, m.type, cx, cy, U, m.enemy)}
+            href={pic}
+            {...tokenBox(theme, m.type, cx, cy, U, m.enemy, own !== undefined)}
             preserveAspectRatio="xMidYMid meet"
             opacity={m.state === 'dormant' ? 0.55 : 1}
             data-token-image={m.id}
-            data-themed="token"
+            data-themed={own === undefined ? 'token' : undefined}
           />
-        ) : monsterPicture(theme, shownImage(quest, m), pt, m.enemy) ? (
-          <>
-            <clipPath id={`eclip-${m.id}`}>
-              <circle cx={cx} cy={cy} r={12.5} />
-            </clipPath>
-            <image
-              href={monsterPicture(theme, shownImage(quest, m), pt, m.enemy)}
-              x={cx - 12.5}
-              y={cy - 12.5}
-              width={25}
-              height={25}
-              preserveAspectRatio="xMidYMid slice"
-              clipPath={`url(#eclip-${m.id})`}
-              opacity={m.state === 'dormant' ? 0.55 : 1}
-              data-token-image={m.id}
-            />
-          </>
         ) : (
           <text
             x={cx}
             y={cy + 4.2}
             textAnchor="middle"
-            fill={color.tokenText}
+            fill={rim}
             fontFamily="Bonum"
             fontWeight={700}
             fontSize={11.5}
