@@ -178,3 +178,24 @@ describe('checkPack, translated texts', () => {
     }
   });
 });
+
+describe('checkPack, big pictures', () => {
+  const m: PackManifest = {
+    ...base,
+    board: 'b.png',
+    monster: { orc: 'o.webp', goblin: 'g.png', zombie: 'z.jpg' },
+  };
+  const bytes = { 'b.png': 2_000_000, 'o.webp': 900_000, 'g.png': 100_000, 'z.jpg': 400_000 };
+  const text = checkPack(m, {}, bytes).warnings.join(' | ');
+
+  it('warns about a png or jpeg over 300 KB and names its size', () => {
+    expect(text).toContain('b.png: 1953 KB');
+    expect(text).toContain('z.jpg: 391 KB');
+  });
+
+  it('does not warn about a webp or a small file, or when sizes are not given', () => {
+    expect(text).not.toContain('o.webp');
+    expect(text).not.toContain('g.png');
+    expect(checkPack(m, {}).warnings).toEqual([]);
+  });
+});

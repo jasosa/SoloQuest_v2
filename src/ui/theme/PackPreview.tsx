@@ -18,13 +18,7 @@ import {
   tunnelPiece,
 } from './draw';
 import { expansionLayout, expansionMissing, type ExpansionLayout } from './expansion';
-import {
-  manifestFiles,
-  themeFromPack,
-  type PackFile,
-  type PackManifest,
-  type StoredPack,
-} from './pack';
+import { manifestFiles, themeFromPack, type PackManifest, type StoredPack } from './pack';
 import {
   adjustableSlots,
   GROUP_NAMES,
@@ -70,13 +64,6 @@ function closeUpView(box: Box, cols = board.width, rows = board.height): string 
   const x = Math.min(Math.max(0, box.x + box.w / 2 - w / 2), Math.max(0, cols * U - w));
   const y = Math.min(Math.max(0, box.y + box.h / 2 - h / 2), Math.max(0, rows * U - h));
   return `${x} ${y} ${w} ${h}`;
-}
-
-function dataUrl(f: PackFile): string {
-  let bin = '';
-  for (let i = 0; i < f.bytes.length; i += 0x8000)
-    bin += String.fromCharCode(...f.bytes.subarray(i, i + 0x8000));
-  return `data:${f.mime};base64,${btoa(bin)}`;
 }
 
 /**
@@ -500,23 +487,45 @@ export function PackPreview({
   const [saving, setSaving] = useState(false);
   // while a picture is picked the sample zooms in on it (it is hard to judge at the size of the sample)
   const [closeUp, setCloseUp] = useState(true);
-  // every picture of the pack as a data URL, made once (an adjustment must not read the files again)
+  // every picture of the pack as an object URL, made once (an adjustment must not read the files
+  // again) and freed when the preview closes. The free waits one tick, so a development re-run of
+  // the effect (React strict mode) keeps the URLs.
   const urls = useMemo(
-    () => Object.fromEntries(Object.entries(pack.files).map(([name, f]) => [name, dataUrl(f)])),
-    [pack],
+    () =>
+      Object.fromEntries(
+        Object.entries(pack.files).map(([name, f]) => [
+          name,
+          URL.createObjectURL(new Blob([f.bytes as BlobPart], { type: f.mime })),
+        ]),
+      ),
+    [pack.files],
   );
+  const freeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => {
+    clearTimeout(freeTimer.current);
+    return () => {
+      freeTimer.current = setTimeout(
+        () => Object.values(urls).forEach((u) => URL.revokeObjectURL(u)),
+        0,
+      );
+    };
+  }, [urls]);
   const theme = useMemo(
     () => themeFromPack({ manifest: draft, files: pack.files }, (file) => urls[file] ?? ''),
     [draft, pack, urls],
   );
   const files = useMemo(() => manifestFiles(pack.manifest), [pack]);
   const [sizes, setSizes] = useState<Record<string, PictureSize>>({});
+  const fileBytes = useMemo(
+    () => Object.fromEntries(Object.entries(pack.files).map(([name, f]) => [name, f.bytes.length])),
+    [pack],
+  );
   // the real size of every picture, to tell which ones would look soft
   useEffect(() => {
     let live = true;
     const found: Record<string, PictureSize> = {};
     let left = files.length;
-    if (left === 0) return;
+    if (left === 0 || Object.keys(urls).length === 0) return;
     for (const file of files) {
       const img = new Image();
       const done = () => {
@@ -537,9 +546,9 @@ export function PackPreview({
   // an expansion pack extends a core pack: it is shown with its own slots, and the core slots are not missing
   const expansion = draft.box !== undefined;
   const check = useMemo(() => {
-    const c = checkPack(draft, sizes);
+    const c = checkPack(draft, sizes, fileBytes);
     return expansion ? { ...c, missing: expansionMissing(draft) } : c;
-  }, [draft, sizes, expansion]);
+  }, [draft, sizes, fileBytes, expansion]);
   const layout = useMemo(() => (expansion ? expansionLayout(theme) : null), [expansion, theme]);
   const boardSize = pack.manifest.board ? sizes[pack.manifest.board] : undefined;
 

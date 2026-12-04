@@ -1,6 +1,6 @@
 import { FURNITURE_TYPES, MONSTER_TYPES, TRAP_KINDS } from '../../engine/quest/schema';
 import { tr } from '../../i18n/translate';
-import { tileEntries, type PackManifest } from './pack';
+import { manifestFiles, tileEntries, type PackManifest } from './pack';
 import { BLOCK_SLOTS, DOOR_SLOTS, TILE_KEYS, TOKEN_SIZE } from './theme';
 
 /**
@@ -41,9 +41,14 @@ const fileOf = (slot: unknown): string | undefined =>
       ? slot.file
       : undefined;
 
+/** A png or jpeg bigger than this (in bytes) is reported: the same picture is much smaller as webp. */
+export const BIG_PICTURE_BYTES = 300 * 1024;
+
 export function checkPack(
   m: PackManifest,
   sizes: Readonly<Record<string, PictureSize>>,
+  /** The size of each picture file in bytes. Without it the size is not checked. */
+  bytes: Readonly<Record<string, number>> = {},
 ): PackCheck {
   const warnings: string[] = [];
   const missing: string[] = [];
@@ -60,6 +65,19 @@ export function checkPack(
         `${label}: ${size.w} x ${size.h} px, shown about ${Math.round(shown)} px wide. It needs about ${needed} px to stay sharp on a tablet.`,
       );
   };
+
+  // Big png and jpeg files: webp is much smaller and loads faster on a tablet
+  for (const file of manifestFiles(m)) {
+    const n = bytes[file];
+    if (n !== undefined && n > BIG_PICTURE_BYTES && /\.(png|jpe?g)$/i.test(file))
+      warnings.push(
+        tr(
+          'theme.check.bigPicture',
+          '{file}: {kb} KB. Saved as webp it would be much smaller and load faster.',
+          { file, kb: Math.round(n / 1024) },
+        ),
+      );
+  }
 
   // The board
   if (!m.board) missing.push('board picture');

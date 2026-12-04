@@ -192,6 +192,17 @@ The board draws a square at 34 px, and tablets show it at up to 2x. Make picture
 | block, trap | 68 to 150 px square; a `double` block twice as wide |
 | furniture | its footprint times 68 px or more, for example 204 x 136 px for a 3 x 2 table |
 
+Use webp for large pictures (the board, tiles, furniture). A png of 2600 x 1900 px is easily 4 MB, the same
+picture as lossy webp is usually under 500 KB. The whole pack must stay under 10 MB unzipped.
+
+## Storage and offline
+
+An imported pack is kept in the browser database (IndexedDB) of the app, as the files themselves, not as text. It
+survives a reload and works with no network. The pack list reads a small summary per pack, so it does not load
+the pictures. When the device has no space left, Import and Save say so ("This device has no space left...") and
+the pack is not stored; delete a pack and import it again. The app asks the browser to keep its data when space
+runs low. The pack in use is turned into object URLs, which are freed when the packs in use change.
+
 ## Checking a pack: Preview
 
 In **Textures**, the **Preview** button of a pack opens a sample board that shows every slot with the same drawing
@@ -205,7 +216,8 @@ fills (enemy, edge door, tunnel, tile) has none in the expansion sample. Above i
   square up to 68 px wide), a board picture that is not the shape of the board (26 x 19 squares), a furniture
   picture that is more than 10% off the shape of its `cells` (it does not fill its squares), and a furniture
   picture with no `cells` that is not square (it is not turned when the piece stands the other way; stairs with a
-  `corner` are not reported). These are warnings: the pack is still used as it is.
+  `corner` are not reported). A png or jpeg file over 300 KB is reported too: the same picture saved as webp is much
+  smaller and loads faster. These are warnings: the pack is still used as it is.
 - **Not in this pack** lists the slots the pack leaves empty (the built-in drawing is used there).
 
 An expansion pack (one with a `box`, like Frozen Horror) is previewed with its own slots instead of the core sample: the enemy tokens, the iron entry and wooden exit doors, the ice tunnels it has, and every tile picture at its footprint. Its "Not in this pack" line lists only enemies of the box, the two edge doors, tunnel designs and tiles it lacks; core slots are never listed. Enemies, edge doors, tunnels and tile pictures can be adjusted like any picture. A tile picture is named `tile.<key>.<w>x<h>` (its `cells`, for example `tile.iceVault.2x3`; `tile.<key>` when the tile has one picture), and Adjust writes `scale` and `offset` on that picture entry. The Check warns when an enemy token, an edge door, a tunnel or a tile picture is much smaller than it is shown (a tile picture is shown its width in `cells` times 34 px; the same rule as every other picture).
