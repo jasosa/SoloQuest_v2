@@ -336,20 +336,32 @@ export function tilePictureFor(
 /**
  * The key a pack uses for a member of the team: the member id, with the number of a repeated type left
  * off (`merc:swordsman-2` is a second `merc:swordsman`), so one picture dresses every one of a type.
+ * Only `merc:` and `ally:` ids lose their digits; a hero or companion id keeps them.
  */
 export function teamKeys(id: string): string[] {
-  const plain = id.replace(/-\d+$/, '');
+  const plain = /^(merc|ally):/.test(id) ? id.replace(/-\d+$/, '') : id;
   return plain === id ? [id] : [id, plain];
 }
 
-/** The picture a theme has for a member of the team, and its tune. Undefined: the letter coin stays. */
+/**
+ * The picture a theme has for a member of the team, and its tune. Undefined: the letter coin stays.
+ * A mercenary with no `team` picture takes the pack's `enemy` picture of the same type (decision 123),
+ * with that enemy's tune, as a whole token.
+ */
 export function teamPicture(
   theme: Theme,
   id: string,
 ): { href: string; tune: Tune | undefined } | undefined {
-  for (const k of teamKeys(id)) {
+  const keys = teamKeys(id);
+  for (const k of keys) {
     const href = theme.team?.[k];
     if (href !== undefined) return { href, tune: theme.tune?.team?.[k] };
+  }
+  const merc = keys[keys.length - 1];
+  if (merc?.startsWith('merc:')) {
+    const slug = merc.slice('merc:'.length);
+    const href = theme.enemy?.[slug];
+    if (href !== undefined) return { href, tune: theme.tune?.enemy?.[slug] };
   }
   return undefined;
 }

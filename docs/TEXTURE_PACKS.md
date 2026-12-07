@@ -94,6 +94,11 @@ Heroes, mercenaries, allies and quest companions are not drawn on the board (the
 are). They are the coins of the team strip above the board. A `team` picture replaces the letter coin of that
 member, in play only. Without a picture the coin stays as it is.
 
+A mercenary `merc:<slug>` (and a second one, `merc:<slug>-2`) with no `team` picture uses the pack's `enemy` picture
+of the same type (`enemy.swordsman`), with that enemy's scale and offset (decision 123). Frozen Horror ships no
+`team` pictures and no miniature images. An explicit `team` entry wins. Only `merc:` and `ally:` ids lose a
+trailing `-<number>`.
+
 ```json
 "team": {
   "barbarian": "barbarian.png",

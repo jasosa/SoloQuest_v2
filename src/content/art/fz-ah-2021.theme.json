@@ -18,12 +18,6 @@
     "halberdier": "monsters/halberdier.png",
     "scout": "monsters/scout.png"
   },
-  "team": {
-    "merc:crossbowman": "team/crossbowman.png",
-    "merc:swordsman": "team/swordsman.png",
-    "merc:halberdier": "team/halberdier.png",
-    "merc:scout": "team/scout.png"
-  },
   "edgeDoor": {
     "ironEntry": "furniture/iron_entrance_door.png",
     "woodenExit": "furniture/wooden_exit_door.png"

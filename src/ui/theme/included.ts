@@ -27,7 +27,7 @@ export const INCLUDED_PACKS: readonly IncludedPack[] = [
   {
     manifest: PackManifestSchema.parse(frozenHorrorManifest),
     folder: 'assets/frozen-horror/',
-    bytes: 3122032,
+    bytes: 3063281,
   },
 ];
 

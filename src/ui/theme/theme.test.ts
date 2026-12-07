@@ -191,6 +191,26 @@ describe('team pictures (decision 121)', () => {
     expect(teamKeys('merc:swordsman-2')).toEqual(['merc:swordsman-2', 'merc:swordsman']);
     expect(teamKeys('barbarian')).toEqual(['barbarian']);
   });
+  it('keeps the digits of a hero or companion id', () => {
+    expect(teamKeys('hero:knight-2')).toEqual(['hero:knight-2']);
+    expect(teamKeys('npc:guard-3')).toEqual(['npc:guard-3']);
+    expect(teamKeys('ally:wolf-2')).toEqual(['ally:wolf-2', 'ally:wolf']);
+  });
+  it('dresses a mercenary with the enemy picture of its type when the pack has no team picture', () => {
+    const fz: Theme = {
+      id: 'f',
+      name: 'f',
+      enemy: { scout: 'sc.png', swordsman: 'sw.png' },
+      tune: { enemy: { scout: { scale: 1.3 } } },
+      team: { 'merc:swordsman': 'own.png' },
+    };
+    expect(teamPicture(fz, 'merc:scout')).toEqual({ href: 'sc.png', tune: { scale: 1.3 } });
+    expect(teamPicture(fz, 'merc:scout-2')).toEqual({ href: 'sc.png', tune: { scale: 1.3 } });
+    expect(teamPicture(fz, 'merc:swordsman-2')?.href).toBe('own.png');
+    expect(teamPicture(fz, 'merc:halberdier')).toBeUndefined();
+    expect(teamPicture(fz, 'ally:scout')).toBeUndefined();
+    expect(teamPicture(fz, 'npc:scout')).toBeUndefined();
+  });
   it('is merged slot by slot over the core pack', () => {
     const child: Theme = { id: 'c', name: 'c', team: { 'ally:wolf': 'w.png' } };
     expect(mergeThemes(theme, child).team).toMatchObject({
