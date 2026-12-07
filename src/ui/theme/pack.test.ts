@@ -182,3 +182,32 @@ describe('PackManifestSchema', () => {
     expect(Object.keys(shape.block.unwrap().shape)).toEqual([...BLOCK_SLOTS]);
   });
 });
+
+describe('team pictures in a pack', () => {
+  const team = {
+    barbarian: 'orc.png',
+    'hero:female-barbarian': { file: 'orc.png', scale: 1.2 },
+    'merc:swordsman': 'orc.png',
+    'ally:wolf': 'orc.png',
+    'npc:sir-ragnar': 'orc.png',
+  };
+  it('reads keys by member id, and rejects other keys', () => {
+    expect(PackManifestSchema.safeParse({ ...manifest, team }).success).toBe(true);
+    for (const bad of ['Barbarian', 'knight', 'hero:', 'merc:Bad Name', 'hero:a.b'])
+      expect(
+        PackManifestSchema.safeParse({ ...manifest, team: { [bad]: 'orc.png' } }).success,
+      ).toBe(false);
+  });
+  it('reads the files and turns them into a theme with their tune', () => {
+    const r = readPack(zip({ ...manifest, team }));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const theme = themeFromPack(r.pack, (f) => `blob:${f}`);
+    expect(theme.team?.['hero:female-barbarian']).toBe('blob:orc.png');
+    expect(Object.keys(theme.team ?? {})).toHaveLength(5);
+    expect(theme.tune?.team).toEqual({ 'hero:female-barbarian': { scale: 1.2 } });
+  });
+  it('refuses a team picture that is not in the zip', () => {
+    expect(readPack(zip({ ...manifest, team: { elf: 'nope.png' } })).ok).toBe(false);
+  });
+});

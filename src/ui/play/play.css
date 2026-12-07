@@ -1010,3 +1010,7 @@ header .goalline b {
   pointer-events: none;
   border: 3px solid var(--ink);
 }
+.team-pic {
+  display: block;
+  overflow: visible;
+}

@@ -106,7 +106,7 @@ describe('the Frozen Horror pack that ships with the app', () => {
 
   it('names only pictures that are in public/assets/frozen-horror, and knows their size', () => {
     const files = manifestFiles(inc.manifest);
-    expect(files.length).toBe(32);
+    expect(files.length).toBe(36);
     expect(files.reduce((n, f) => n + disk(f).length, 0)).toBe(inc.bytes);
   });
 

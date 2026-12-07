@@ -1,7 +1,8 @@
+import { HEROES } from '../../engine/data/heroes';
 import { FURNITURE_TYPES, MONSTER_TYPES, TRAP_KINDS } from '../../engine/quest/schema';
 import { tr } from '../../i18n/translate';
 import { manifestFiles, tileEntries, type PackManifest } from './pack';
-import { BLOCK_SLOTS, DOOR_SLOTS, TILE_KEYS, TOKEN_SIZE } from './theme';
+import { BLOCK_SLOTS, DOOR_SLOTS, TEAM_COIN, TILE_KEYS, TOKEN_SIZE } from './theme';
 
 /**
  * Checks of a texture pack for its author (the pack preview): pictures that are much smaller than they
@@ -153,6 +154,13 @@ export function checkPack(
     if (!slot) missing.push(`trap ${k}`);
     else soft(`trap ${k}`, slot, SQUARE);
   }
+
+  // The team strip: the four core heroes are listed when missing; any other member the pack names is checked
+  for (const h of HEROES) {
+    const slot = m.team?.[h];
+    if (!slot) missing.push(`hero ${h}`);
+  }
+  for (const [id, slot] of Object.entries(m.team ?? {})) soft(`team ${id}`, slot, TEAM_COIN);
 
   // Expansion slots: an enemy token is shown like a monster token, an edge door and a tunnel in one square
   for (const [id, slot] of Object.entries(m.enemy ?? {})) soft(`enemy ${id}`, slot, TOKEN_SIZE);

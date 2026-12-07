@@ -8,6 +8,8 @@ import { Fragment } from 'react';
 import { labelOf, type TeamMember } from '../../engine/data/team';
 import { t } from '../../i18n/t';
 import { MarginNote } from '../shared/MarginNote';
+import { useTheme } from '../theme/activeTheme';
+import { TEAM_COIN, TOKEN_SIZE, teamPicture, tuned, type Tune } from '../theme/theme';
 import { teamCodes, type CodeEntry } from './teamCodes';
 import { companionsOf, personOf, type Person } from './teamView';
 
@@ -15,6 +17,26 @@ import { companionsOf, personOf, type Person } from './teamView';
 export const companionKey = (id: string): string => `npc:${id}`;
 
 const NO_ANCHOR = { x: 0, y: 0 };
+
+/** The strip is drawn at 30 px for a 32 px token, so a picture is drawn in a viewBox this much bigger than the 44 px button. */
+const BUTTON = 44;
+const VIEW = (BUTTON * TOKEN_SIZE) / TEAM_COIN;
+
+/** The picture a pack gives a member (decision 121): the whole coin, with the pack's size and shift. */
+function TeamPicture({ href, tune }: { href: string; tune: Tune | undefined }) {
+  const box = tuned(VIEW / 2, VIEW / 2, TOKEN_SIZE, TOKEN_SIZE, 34, tune);
+  return (
+    <svg
+      className="team-pic"
+      width={BUTTON}
+      height={BUTTON}
+      viewBox={`0 0 ${VIEW} ${VIEW}`}
+      aria-hidden="true"
+    >
+      <image href={href} {...box} preserveAspectRatio="xMidYMid meet" />
+    </svg>
+  );
+}
 
 function numbersOf(p: Person): string {
   const parts = [
@@ -77,6 +99,7 @@ export function TeamStrip({
   onFell(id: string): void;
   onClose(): void;
 }) {
+  const theme = useTheme();
   const companions = companionsOf(inPlay, team);
   const all: CodeEntry[] = [
     ...team.map((m) => ({ id: m.id, name: m.name, kind: m.kind })),
@@ -169,6 +192,7 @@ export function TeamStrip({
                     code: e.code,
                     name: e.name,
                   });
+            const pic = e.fell ? undefined : teamPicture(theme, e.key);
             return (
               <span className="team-slot" key={e.key}>
                 <button
@@ -179,22 +203,26 @@ export function TeamStrip({
                   aria-label={label}
                   onClick={() => (isOpen ? onClose() : onOpen(e.key))}
                 >
-                  <span
-                    className={
-                      'coin team-coin ' +
-                      (e.fell
-                        ? 'off'
-                        : e.kind === 'hero'
-                          ? 'hero'
-                          : e.kind === 'companion'
-                            ? 'npc'
-                            : 'helper') +
-                      (e.code.length > 2 ? ' long' : '')
-                    }
-                    aria-hidden="true"
-                  >
-                    {e.code}
-                  </span>
+                  {pic ? (
+                    <TeamPicture {...pic} />
+                  ) : (
+                    <span
+                      className={
+                        'coin team-coin ' +
+                        (e.fell
+                          ? 'off'
+                          : e.kind === 'hero'
+                            ? 'hero'
+                            : e.kind === 'companion'
+                              ? 'npc'
+                              : 'helper') +
+                        (e.code.length > 2 ? ' long' : '')
+                      }
+                      aria-hidden="true"
+                    >
+                      {e.code}
+                    </span>
+                  )}
                 </button>
                 {isOpen && !e.fell && note(e)}
               </span>

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { gotoQuest } from './helpers';
 
 const PLAY = '/?quest=1&team=dwarf&nosave=1&seed=1&open=d1';
 
@@ -44,6 +45,27 @@ test.describe('themes (decision 78)', () => {
     // monsters of Quest 1 get the picture of their type, on the map
     expect(await page.locator('[data-token-image]').count()).toBeGreaterThan(10);
     await page.screenshot({ path: 'test-results/theme-editor.png' });
+  });
+
+  test('a team picture replaces the letter coin of that member only (decision 121)', async ({
+    page,
+  }) => {
+    await gotoQuest(page, '/?quest=1&team=dwarf,elf&nosave=1&seed=1&open=d1&theme=board');
+    await expect(page.locator('#board')).toBeVisible();
+    const strip = page.locator('.team-strip');
+    const dwarf = strip.getByRole('button', { name: /^D, Dwarf/ });
+    await expect(dwarf.locator('image')).toHaveCount(1);
+    await expect(dwarf.locator('.coin')).toHaveCount(0);
+    const elf = strip.getByRole('button', { name: /^E, Elf/ });
+    await expect(elf.locator('.coin')).toHaveText('E');
+    const box = (await dwarf.boundingBox())!;
+    expect(box.width).toBe(44);
+    expect(box.height).toBe(44);
+    // the tap still asks "fell?"
+    await dwarf.click();
+    await expect(page.getByText('Dwarf fell?')).toBeVisible();
+    await page.waitForTimeout(450);
+    await page.screenshot({ path: 'test-results/theme-team-strip.png' });
   });
 
   test('a board picture shows through the squares that are seen, and brings its own walls', async ({

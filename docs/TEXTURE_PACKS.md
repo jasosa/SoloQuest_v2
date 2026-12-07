@@ -51,6 +51,7 @@ drawing, so a pack can be partial.
 | `monster` | A picture per monster type: `skeleton`, `zombie`, `mummy`, `orc`, `goblin`, `abomination`, `gargoyle`, `dreadWarrior`, `dreadSorcerer`. An enemy with its own picture in the Library keeps it. |
 | `furniture` | A picture per furniture type: `stairs`, `table`, `sorcerersTable`, `alchemistsBench`, `bookcase`, `cupboard`, `chest`, `throne`, `tomb`, `rack`, `weaponsRack`, `fireplace`. |
 | `enemy` | A picture per enemy, by enemy id (`iceGremlin`, `yeti`, `polarWarbear`, `frozenHorror`, `crossbowman`, `swordsman`, `halberdier`, `scout`, or the id of any enemy of a quest). An enemy that has no core type (an Ice Gremlin is not a goblin) can only get a picture this way. It wins over `monster` for that enemy; an enemy's own image in the Library still wins over both. |
+| `team` | A picture per member of the team, by the **id of the member** (decision 121): `barbarian`, `dwarf`, `elf`, `wizard`, a hero of a pack by its own id (`hero:female-barbarian`, never by hero class), `merc:<slug>`, `ally:<slug>`, or a quest companion `npc:<id>`. See "Team pictures" below. |
 | `edgeDoor` | `ironEntry` and `woodenExit`: the doors in the outer wall of the board. See below. |
 | `tunnel` | An ice tunnel end by design number: `"1"` to `"9"`. A design without a picture keeps the drawn look (a square with its number). |
 | `tile` | Pictures of tiles, drawn once over their squares. See below. |
@@ -78,7 +79,7 @@ Any picture slot can be written as a file name, or as an object that also scales
   a quarter of a square up. For a door or a double block the offset follows the door or block when it is turned.
   For furniture it is on the screen.
 
-This works for `monster`, `door`, `block`, `trap` and `furniture` slots. The board, floor, wall and rock pictures
+This works for `monster`, `team`, `door`, `block`, `trap` and `furniture` slots. The board, floor, wall and rock pictures
 are not adjusted.
 
 ### Monsters
@@ -86,6 +87,33 @@ are not adjusted.
 A monster picture is the **whole token**, frame included (a round portrait is typical). The app draws no green
 circle behind it. It is shown about one square wide in play, in the editor and in Zargon view, and in the
 monster list. Transparent corners are fine.
+
+### Team pictures
+
+Heroes, mercenaries, allies and quest companions are not drawn on the board (the app does not know where they
+are). They are the coins of the team strip above the board. A `team` picture replaces the letter coin of that
+member, in play only. Without a picture the coin stays as it is.
+
+```json
+"team": {
+  "barbarian": "barbarian.png",
+  "hero:female-barbarian": { "file": "female-barbarian.png", "scale": 1.1 },
+  "merc:swordsman": "swordsman.png",
+  "ally:wolf": "wolf.png"
+}
+```
+
+- The key is the id of the team member, exactly. The Female Barbarian of a hero pack is `hero:<slug>` and has its
+  own picture; it does not borrow the one of `barbarian`.
+- A second mercenary or ally of one type (`merc:swordsman-2`) uses the picture of the type (`merc:swordsman`)
+  unless the pack names `merc:swordsman-2` itself.
+- The picture is the **whole coin**, frame included: the app draws no ink circle or letters behind it. It is drawn
+  in the same box as a monster token (32 px at a 34 px square), scaled to the 30 px coin of the strip, inside a
+  44 px button. `scale` and `offset` work as for monsters. Make it 68 to 150 px square, as a monster.
+- A hero who fell shows the grey letter coin with the letters struck, not the picture. Tapping still asks
+  "fell?".
+- The Check lists the four core heroes the pack has no picture for ("hero dwarf"), and warns about a small picture.
+  The preview sample shows them in a row, with every other member the pack names after them.
 
 ### Furniture
 
@@ -168,6 +196,7 @@ One rule for every picture (decision 119):
 |---|---|---|---|---|
 | `board` | 26 x 19 squares | stretched | the board | never |
 | `monster`, `enemy` | 32 px square (a little less than a square) | proportions kept | center of the square | never |
+| `team` | 32 px square, drawn at 30 px in the team strip | proportions kept | center of the coin | never |
 | `furniture` | its footprint | proportions kept | center of the footprint | to fit `cells`, plus the quest `turn`; stairs to their room corner (`corner`) |
 | `block.single`, `trap`, `tunnel` | one square | proportions kept | center of the square | never |
 | `block.double` | 2 x 1 squares | proportions kept | center of the two squares | a quarter turn when they stand one above the other |
@@ -187,7 +216,7 @@ The board draws a square at 34 px, and tablets show it at up to 2x. Make picture
 | Slot | Suggested size |
 |---|---|
 | board | 2600 x 1900 px (100 px a square). A lossy webp keeps it small. |
-| monster | 68 to 150 px square |
+| monster, team | 68 to 150 px square |
 | door | about 68 x 28 px, a horizontal door (turned for vertical walls); the same for `falseDoor`. A `secret` door about 68 x 68 px |
 | block, trap | 68 to 150 px square; a `double` block twice as wide |
 | furniture | its footprint times 68 px or more, for example 204 x 136 px for a 3 x 2 table |
@@ -207,7 +236,7 @@ runs low. The pack in use is turned into object URLs, which are freed when the p
 
 In **Textures**, the **Preview** button of a pack opens a sample board that shows every slot with the same drawing
 code the game uses: the board picture, each furniture type (and a bookcase standing the other way, to see a
-picture turn), the stairs, the monsters, a single and a double block (and a double block standing), every trap,
+picture turn), the stairs, the four core heroes and any other team picture the pack has, the monsters, a single and a double block (and a double block standing), every trap,
 and the doors on a wall line: closed, open, secret and false, then closed and secret in a vertical wall. A test
 fails when a core slot (furniture, monster, trap, door, block) has no sample, and when an expansion slot a pack
 fills (enemy, edge door, tunnel, tile) has none in the expansion sample. Above it:
@@ -238,7 +267,7 @@ The quest editor map can show the pack or not: View > Textures switches it. Mark
 door keeps its cross unless the pack has `falseDoor`, Zargon view keeps its semi-transparent look for what the
 heroes have not seen, and the buttons, panels and colors of the app do not change. Saves and quest files never
 name a pack. There are no slots for markers, fog, the selection ring, stone or dormant monsters: they stay drawn
-by the app (decision 119).
+by the app (decision 119). Team pictures show only in the team strip of play (decision 121).
 
 ## Copyright
 

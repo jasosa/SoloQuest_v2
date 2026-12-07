@@ -10,7 +10,16 @@ import { BLOCK_SLOTS, DOOR_SLOTS, OFFSET_MAX, SCALE_MAX, SCALE_MIN, TILE_KEYS } 
  */
 
 export type SlotGroup =
-  'monster' | 'furniture' | 'door' | 'block' | 'trap' | 'enemy' | 'edgeDoor' | 'tunnel' | 'tile';
+  | 'monster'
+  | 'furniture'
+  | 'door'
+  | 'block'
+  | 'trap'
+  | 'enemy'
+  | 'team'
+  | 'edgeDoor'
+  | 'tunnel'
+  | 'tile';
 
 export interface SlotRef {
   /** `group.key`; a tile picture is `tile.<key>.<w>x<h>` (`tile.<key>` when the tile has one picture). */
@@ -34,6 +43,7 @@ export const GROUP_NAMES: Readonly<Record<SlotGroup, string>> = {
   block: 'Blocks',
   trap: 'Traps',
   enemy: 'Enemies',
+  team: 'Team',
   edgeDoor: 'Entry and exit doors',
   tunnel: 'Ice tunnels',
   tile: 'Tiles',
@@ -60,6 +70,12 @@ const nice = (key: string): string =>
       .slice(1)
       .toLowerCase();
 
+/** A readable name for a team key: `hero:female-barbarian` is "Female barbarian", `merc:swordsman` "Swordsman". */
+function teamLabel(key: string): string {
+  const words = key.replace(/^[a-z]+:/, '').replace(/-/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /** The slots of a pack that have a picture, in the order of the dialog. Only they can be adjusted. */
 export function adjustableSlots(m: PackManifest): SlotRef[] {
   const out: SlotRef[] = [];
@@ -71,6 +87,7 @@ export function adjustableSlots(m: PackManifest): SlotRef[] {
   for (const k of BLOCK_SLOTS) if (m.block?.[k]) add('block', k, nice(k));
   for (const k of ['armed', ...TRAP_KINDS] as const) if (m.trap?.[k]) add('trap', k, nice(k));
   for (const k of Object.keys(m.enemy ?? {})) add('enemy', k, nice(k));
+  for (const k of Object.keys(m.team ?? {})) add('team', k, teamLabel(k));
   for (const k of ['ironEntry', 'woodenExit'] as const)
     if (m.edgeDoor?.[k]) add('edgeDoor', k, nice(k));
   for (const k of Object.keys(m.tunnel ?? {})) add('tunnel', k, `Tunnel ${k}`);

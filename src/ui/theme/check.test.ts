@@ -199,3 +199,14 @@ describe('checkPack, big pictures', () => {
     expect(checkPack(m, {}).warnings).toEqual([]);
   });
 });
+
+describe('checkPack, team pictures', () => {
+  it('lists the core heroes without a picture and warns about a small picture', () => {
+    const m: PackManifest = { ...base, team: { barbarian: 'b.png', 'merc:scout': 's.png' } };
+    const c = checkPack(m, { 'b.png': { w: 200, h: 200 }, 's.png': { w: 30, h: 30 } });
+    expect(c.missing).toEqual(expect.arrayContaining(['hero dwarf', 'hero elf', 'hero wizard']));
+    expect(c.missing).not.toContain('hero barbarian');
+    expect(c.warnings.join(' ')).toMatch(/team merc:scout: 30 x 30 px, shown about 30 px wide/);
+    expect(c.warnings.join(' ')).not.toMatch(/team barbarian/);
+  });
+});

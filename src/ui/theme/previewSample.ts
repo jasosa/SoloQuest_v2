@@ -1,3 +1,4 @@
+import { HEROES } from '../../engine/data/heroes';
 import type { FurnitureDef } from '../../engine/quest/schema';
 import { MONSTER_TYPES, TRAP_KINDS } from '../../engine/quest/schema';
 import type { DoorSlot, TrapSlot } from './theme';
@@ -8,6 +9,7 @@ import type { DoorSlot, TrapSlot } from './theme';
  *
  *   row 0   bookcase, cupboard, fireplace (3 x 1), chest, throne
  *   row 2   table, sorcerer's table, alchemist's bench, rack (3 x 2)
+ *   row 4   team pictures: the four core heroes, then the other members the pack has (up to 12)
  *   row 5   tomb (3 x 2), weapons rack (3 x 1), a double block standing (col 12), a bookcase standing 1 x 3 (col 15)
  *   row 6   stairs (2 x 2) in the top left corner of a room (board 1, 14)
  *   row 8   on the wall line at the top of row 8: closed, open, secret and false door; doors in a
@@ -58,6 +60,20 @@ export const SAMPLE_FURNITURE: readonly FurnitureDef[] = [
 
 /** Monster tokens, row 9 from the left. */
 export const SAMPLE_MONSTERS = MONSTER_TYPES.map((type, i) => ({ type, cell: at(i, 9) }));
+
+/** Team pictures (the strip above the board), row 4 from the left: the core heroes, then any other member. */
+export const SAMPLE_TEAM_CORE = HEROES.map((id, i) => ({ id: id as string, cell: at(i, 4) }));
+/** How many more members fit in row 4 after the four heroes. */
+const TEAM_EXTRA_MAX = COLS - HEROES.length;
+
+/** The team pictures of the sample: the core heroes and the other keys a pack has (in its order). */
+export function teamSample(extra: readonly string[] = []) {
+  const others = extra.filter((k) => !(HEROES as readonly string[]).includes(k));
+  return [
+    ...SAMPLE_TEAM_CORE,
+    ...others.slice(0, TEAM_EXTRA_MAX).map((id, i) => ({ id, cell: at(HEROES.length + i, 4) })),
+  ];
+}
 
 /** Blocks: a single square, two side by side, and two standing one above the other. */
 export const SAMPLE_BLOCKS: readonly {
@@ -122,7 +138,9 @@ function doorBox(d: (typeof SAMPLE_DOORS)[number]): Box {
 }
 
 /** Every sample of the board, with the slot it shows (`group.key`) and where it sits. */
-export function sampleItems(): { slot: string; id: string; box: Box }[] {
+export function sampleItems(
+  extraTeam: readonly string[] = [],
+): { slot: string; id: string; box: Box }[] {
   return [
     ...SAMPLE_FURNITURE.map((f) => ({
       slot: `furniture.${f.type}`,
@@ -134,6 +152,11 @@ export function sampleItems(): { slot: string; id: string; box: Box }[] {
       id: `m-${m.type}`,
       box: boxOf([m.cell]),
     })),
+    ...teamSample(extraTeam).map((m) => ({
+      slot: `team.${m.id}`,
+      id: `team-${m.id}`,
+      box: boxOf([m.cell]),
+    })),
     ...SAMPLE_BLOCKS.map((b) => ({ slot: `block.${b.key}`, id: b.id, box: boxOf(b.cells) })),
     ...SAMPLE_TRAPS.map((t) => ({ slot: `trap.${t.key}`, id: `t-${t.key}`, box: boxOf([t.cell]) })),
     ...SAMPLE_DOORS.map((d) => ({ slot: `door.${d.kind}`, id: d.id, box: doorBox(d) })),
@@ -141,6 +164,6 @@ export function sampleItems(): { slot: string; id: string; box: Box }[] {
 }
 
 /** Where the picture of a slot sits in the sample (the first sample of it), or null when it has none. */
-export function slotBox(id: string): Box | null {
-  return sampleItems().find((it) => it.slot === id)?.box ?? null;
+export function slotBox(id: string, extraTeam: readonly string[] = []): Box | null {
+  return sampleItems(extraTeam).find((it) => it.slot === id)?.box ?? null;
 }

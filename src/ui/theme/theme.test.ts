@@ -8,6 +8,8 @@ import {
   mergeThemes,
   monsterPicture,
   needsTurn,
+  teamKeys,
+  teamPicture,
   tileFor,
   tuned,
   type Theme,
@@ -161,5 +163,39 @@ describe('false door slot', () => {
     expect(
       doorPiece({ id: 'c', name: 'C', door: { closed: 'c.png' } }, 'falseDoor', 0, 0, false, 34),
     ).toBeNull();
+  });
+});
+
+describe('team pictures (decision 121)', () => {
+  const theme: Theme = {
+    id: 't',
+    name: 't',
+    team: {
+      barbarian: 'b.png',
+      'hero:female-barbarian': 'fb.png',
+      'merc:swordsman': 's.png',
+    },
+    tune: { team: { 'merc:swordsman': { scale: 1.2 } } },
+  };
+  it('is found by the id of the member, not by hero class', () => {
+    expect(teamPicture(theme, 'barbarian')?.href).toBe('b.png');
+    expect(teamPicture(theme, 'hero:female-barbarian')?.href).toBe('fb.png');
+    expect(teamPicture(theme, 'hero:other-barbarian')).toBeUndefined();
+    expect(teamPicture(theme, 'dwarf')).toBeUndefined();
+  });
+  it('dresses a second one of a type with the picture of the type, with its tune', () => {
+    expect(teamPicture(theme, 'merc:swordsman-2')).toEqual({
+      href: 's.png',
+      tune: { scale: 1.2 },
+    });
+    expect(teamKeys('merc:swordsman-2')).toEqual(['merc:swordsman-2', 'merc:swordsman']);
+    expect(teamKeys('barbarian')).toEqual(['barbarian']);
+  });
+  it('is merged slot by slot over the core pack', () => {
+    const child: Theme = { id: 'c', name: 'c', team: { 'ally:wolf': 'w.png' } };
+    expect(mergeThemes(theme, child).team).toMatchObject({
+      barbarian: 'b.png',
+      'ally:wolf': 'w.png',
+    });
   });
 });

@@ -13,6 +13,7 @@ import {
   edgeDoorPiece,
   floorCell,
   squarePiece,
+  teamTokenBox,
   tilePiece,
   tokenBox,
   tunnelPiece,
@@ -41,6 +42,7 @@ import {
   SAMPLE_MONSTERS,
   SAMPLE_TRAPS,
   U,
+  teamSample,
   slotBox,
   type Box,
 } from './previewSample';
@@ -119,6 +121,10 @@ function ExpansionSample({
           />,
         ),
       );
+    } else if (it.kind === 'team') {
+      const pic = teamTokenBox(theme, it.id, (it.x + 0.5) * U, (it.y + 0.5) * U, U);
+      if (!pic) continue;
+      nodes.push(tag(`team.${it.id}`, <image {...pic} preserveAspectRatio="xMidYMid meet" />));
     } else if (it.kind === 'block') {
       nodes.push(
         tag(
@@ -243,6 +249,37 @@ function Sample({
       </g>
     );
     nodes.push(tag(`monster.${mt}`, `m${mt}`, item));
+  }
+
+  // team pictures, row 4: the core heroes (a letter coin where the pack has no picture), then other members
+  for (const { id, cell } of teamSample(Object.keys(theme.team ?? {}))) {
+    const x = (cell[0] + 0.5) * U;
+    const y = (cell[1] + 0.5) * U;
+    const pic = teamTokenBox(theme, id, x, y, U);
+    nodes.push(
+      tag(
+        `team.${id}`,
+        `team-${id}`,
+        pic ? (
+          <image {...pic} preserveAspectRatio="xMidYMid meet" />
+        ) : (
+          <g>
+            <circle cx={x} cy={y} r={13.5} fill={color.ink} />
+            <text
+              x={x}
+              y={y + 4.2}
+              textAnchor="middle"
+              fill={color.tokenText}
+              fontFamily="Bonum"
+              fontWeight={700}
+              fontSize={11.5}
+            >
+              {id.charAt(0).toUpperCase()}
+            </text>
+          </g>
+        ),
+      ),
+    );
   }
 
   // blocks: a single square, two side by side, two standing (as play draws them)
@@ -561,7 +598,7 @@ export function PackPreview({
       ? { x: eb.x * U, y: eb.y * U, w: eb.w * U, h: eb.h * U }
       : layout
         ? null
-        : slotBox(current)
+        : slotBox(current, Object.keys(theme.team ?? {}))
     : null;
   const view =
     box && closeUp
@@ -755,11 +792,11 @@ export function PackPreview({
             {layout
               ? t(
                   'theme.PackPreview.squaresAre34PxExpansion',
-                  'Squares are 34 px; the real board shows them up to twice as big. Rows: enemy tokens and the block, then the entry and exit doors on a wall line and the ice tunnels, then the tiles at their size. Tap an enemy, door, tunnel or tile to adjust it.',
+                  'Squares are 34 px; the real board shows them up to twice as big. Rows: enemy tokens and the block, team pictures, then the entry and exit doors on a wall line and the ice tunnels, then the tiles at their size. Tap an enemy, door, tunnel or tile to adjust it.',
                 )
               : t(
                   'theme.PackPreview.squaresAre34PxSample',
-                  'Squares are 34 px; the real board shows them up to twice as big. From the top: furniture (one bookcase standing the other way), a double block standing, the stairs, doors on a wall line (closed, open, secret, false, then closed and secret in a vertical wall), monsters with a single and a double block, then traps (hidden, then one per kind). Tap a picture to adjust it.',
+                  'Squares are 34 px; the real board shows them up to twice as big. From the top: furniture (one bookcase standing the other way), a double block standing, the stairs, team pictures (the four heroes, then the other members the pack has), doors on a wall line (closed, open, secret, false, then closed and secret in a vertical wall), monsters with a single and a double block, then traps (hidden, then one per kind). Tap a picture to adjust it.',
                 )}
           </p>
           {pack.manifest.board && (

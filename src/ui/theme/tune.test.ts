@@ -111,3 +111,23 @@ describe('withTune', () => {
     expect(isNoTune({ scale: 1, offset: [0, 0.05] })).toBe(false);
   });
 });
+
+describe('team pictures can be adjusted', () => {
+  const m = manifest({ team: { barbarian: 'b.png', 'hero:female-barbarian': 'f.png' } });
+  it('are listed with a readable name', () => {
+    const team = adjustableSlots(m).filter((s) => s.group === 'team');
+    expect(team.map((s) => [s.id, s.label])).toEqual([
+      ['team.barbarian', 'Barbarian'],
+      ['team.hero:female-barbarian', 'Female barbarian'],
+    ]);
+  });
+  it('take a scale and an offset', () => {
+    const next = withTune(m, 'team.hero:female-barbarian', { scale: 1.3, offset: [0, -0.1] });
+    expect(next.team?.['hero:female-barbarian']).toEqual({
+      file: 'f.png',
+      scale: 1.3,
+      offset: [0, -0.1],
+    });
+    expect(tuneOfSlot(next, 'team.hero:female-barbarian').scale).toBe(1.3);
+  });
+});

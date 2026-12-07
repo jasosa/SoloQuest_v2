@@ -3,6 +3,7 @@ import { color } from '../shared/tokens';
 import {
   TOKEN_SIZE,
   tileFor,
+  teamPicture,
   tilePictureFor,
   tuned,
   type DoorSlot,
@@ -251,6 +252,15 @@ export function tokenBox(
       ? theme.tune?.enemy?.[enemy]
       : theme.tune?.monster?.[type];
   return tuned(cx, cy, TOKEN_SIZE, TOKEN_SIZE, unit, tune);
+}
+
+/**
+ * The picture of a team member (`teamPicture`) in a box of a token's size, with the pack's scale and shift.
+ * The strip above the board draws it smaller, by scaling the whole drawing.
+ */
+export function teamTokenBox(theme: Theme, id: string, cx: number, cy: number, unit: number) {
+  const p = teamPicture(theme, id);
+  return p ? { href: p.href, ...tuned(cx, cy, TOKEN_SIZE, TOKEN_SIZE, unit, p.tune) } : undefined;
 }
 
 type Sq = readonly [number, number];

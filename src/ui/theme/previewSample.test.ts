@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { HEROES } from '../../engine/data/heroes';
 import { FURNITURE_TYPES, MONSTER_TYPES, TRAP_KINDS } from '../../engine/quest/schema';
 import {
   COLS,
@@ -29,6 +30,7 @@ const CORE_SLOTS = [
   ...['armed', ...TRAP_KINDS].map((k) => `trap.${k}`),
   ...DOOR_SLOTS.map((k) => `door.${k}`),
   ...BLOCK_SLOTS.map((k) => `block.${k}`),
+  ...HEROES.map((h) => `team.${h}`),
 ];
 
 describe('pack preview sample', () => {
@@ -72,6 +74,18 @@ describe('pack preview sample', () => {
   });
 });
 
+describe('team pictures in the sample', () => {
+  it('adds a sample for every other member a pack has, inside the area', () => {
+    const extra = ['hero:female-barbarian', 'merc:scout', 'ally:wolf'];
+    const items = sampleItems(extra);
+    for (const k of extra) expect(items.some((it) => it.slot === `team.${k}`)).toBe(true);
+    expect(slotBox('team.ally:wolf', extra)).not.toBeNull();
+    expect(slotBox('team.ally:wolf')).toBeNull();
+    const area = { x: OX * U, y: OY * U, w: COLS * U, h: ROWS * U };
+    for (const it of items) expect(it.box.x + it.box.w, it.id).toBeLessThanOrEqual(area.x + area.w);
+  });
+});
+
 describe('expansion pack preview sample', () => {
   it('has a sample of every expansion slot a pack fills (enemies, edge doors, tunnels, tiles)', () => {
     const pic = (cells: [number, number]): TilePicture => ({ href: 'x.png', cells });
@@ -80,6 +94,7 @@ describe('expansion pack preview sample', () => {
       name: 'X',
       box: 'frozen-horror',
       enemy: { yeti: 'y.png', iceGremlin: 'g.png' },
+      team: { 'ally:snowdasher': 'a.png' },
       edgeDoor: Object.fromEntries(EDGE_DOOR_SLOTS.map((k) => [k, 'e.png'])),
       tunnel: Object.fromEntries(TUNNEL_DESIGNS.map((k) => [k, 't.png'])),
       // one tile with two pictures (named with their size), every other tile with one
@@ -90,6 +105,7 @@ describe('expansion pack preview sample', () => {
     const slots = [
       'enemy.yeti',
       'enemy.iceGremlin',
+      'team.ally:snowdasher',
       ...EDGE_DOOR_SLOTS.map((k) => `edgeDoor.${k}`),
       ...TUNNEL_DESIGNS.map((k) => `tunnel.${k}`),
       ...TILE_KEYS.flatMap((k) =>
