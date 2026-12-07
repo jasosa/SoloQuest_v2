@@ -113,8 +113,8 @@ trailing `-<number>`.
 - A second mercenary or ally of one type (`merc:swordsman-2`) uses the picture of the type (`merc:swordsman`)
   unless the pack names `merc:swordsman-2` itself.
 - The picture is the **whole coin**, frame included: the app draws no ink circle or letters behind it. It is drawn
-  in the same box as a monster token (32 px at a 34 px square), scaled to the 30 px coin of the strip, inside a
-  44 px button. `scale` and `offset` work as for monsters. Make it 68 to 150 px square, as a monster.
+  in the same box as a monster token (32 px at a 34 px square), drawn at 54 px in the strip, inside a 56 px
+  button (decision 124). `scale` and `offset` work as for monsters. Make it 68 to 150 px square, as a monster.
 - A hero who fell shows the grey letter coin with the letters struck, not the picture. Tapping still asks
   "fell?".
 - The Check lists the four core heroes the pack has no picture for ("hero dwarf"), and warns about a small picture.
@@ -201,7 +201,7 @@ One rule for every picture (decision 119):
 |---|---|---|---|---|
 | `board` | 26 x 19 squares | stretched | the board | never |
 | `monster`, `enemy` | 32 px square (a little less than a square) | proportions kept | center of the square | never |
-| `team` | 32 px square, drawn at 30 px in the team strip | proportions kept | center of the coin | never |
+| `team` | 32 px square, drawn at 54 px in the team strip | proportions kept | center of the coin | never |
 | `furniture` | its footprint | proportions kept | center of the footprint | to fit `cells`, plus the quest `turn`; stairs to their room corner (`corner`) |
 | `block.single`, `trap`, `tunnel` | one square | proportions kept | center of the square | never |
 | `block.double` | 2 x 1 squares | proportions kept | center of the two squares | a quarter turn when they stand one above the other |

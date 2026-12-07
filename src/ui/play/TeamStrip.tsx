@@ -9,7 +9,7 @@ import { labelOf, type TeamMember } from '../../engine/data/team';
 import { t } from '../../i18n/t';
 import { MarginNote } from '../shared/MarginNote';
 import { useTheme } from '../theme/activeTheme';
-import { TEAM_COIN, TOKEN_SIZE, teamPicture, tuned, type Tune } from '../theme/theme';
+import { TOKEN_SIZE, teamPicture, tuned, type Tune } from '../theme/theme';
 import { teamCodes, type CodeEntry } from './teamCodes';
 import { companionsOf, personOf, type Person } from './teamView';
 
@@ -18,9 +18,13 @@ export const companionKey = (id: string): string => `npc:${id}`;
 
 const NO_ANCHOR = { x: 0, y: 0 };
 
-/** The strip is drawn at 30 px for a 32 px token, so a picture is drawn in a viewBox this much bigger than the 44 px button. */
-const BUTTON = 44;
-const VIEW = (BUTTON * TOKEN_SIZE) / TEAM_COIN;
+/**
+ * A team picture draws its 32 px token box at 54 px (decision 124) inside a 56 px button, so the viewBox
+ * is this much bigger than the 32 px box. The strip is 58 px high. The 56 px size is also in play.css.
+ */
+const BUTTON = 56;
+const PIC = 54;
+const VIEW = (BUTTON * TOKEN_SIZE) / PIC;
 
 /** The picture a pack gives a member (decision 121): the whole coin, with the pack's size and shift. */
 function TeamPicture({ href, tune }: { href: string; tune: Tune | undefined }) {
@@ -135,11 +139,11 @@ export function TeamStrip({
   ].filter((g) => g.length > 0);
   if (entries.length === 0) return null;
 
-  const note = (e: Entry) =>
+  const note = (e: Entry, withPic: boolean) =>
     e.kind === 'companion' ? (
       <MarginNote
         anchor={NO_ANCHOR}
-        below={{ x: 22 }}
+        below={{ x: withPic ? BUTTON / 2 : 22 }}
         kind={kindLabel(e.kind)}
         title={e.name}
         onClose={onClose}
@@ -150,7 +154,7 @@ export function TeamStrip({
     ) : (
       <MarginNote
         anchor={NO_ANCHOR}
-        below={{ x: 22 }}
+        below={{ x: withPic ? BUTTON / 2 : 22 }}
         kind={kindLabel(e.kind)}
         title={t('play.TeamStrip.fell', '{name} fell?', { name: e.name })}
         onClose={onClose}
@@ -194,10 +198,15 @@ export function TeamStrip({
                   });
             const pic = e.fell ? undefined : teamPicture(theme, e.key);
             return (
-              <span className="team-slot" key={e.key}>
+              <span className={'team-slot' + (pic ? ' pic' : '')} key={e.key}>
                 <button
                   data-hit
-                  className={'team-btn' + (isOpen ? ' sel' : '') + (e.fell ? ' fallen' : '')}
+                  className={
+                    'team-btn' +
+                    (pic ? ' pic' : '') +
+                    (isOpen ? ' sel' : '') +
+                    (e.fell ? ' fallen' : '')
+                  }
                   disabled={e.fell}
                   aria-expanded={isOpen}
                   aria-label={label}
@@ -224,7 +233,7 @@ export function TeamStrip({
                     </span>
                   )}
                 </button>
-                {isOpen && !e.fell && note(e)}
+                {isOpen && !e.fell && note(e, pic !== undefined)}
               </span>
             );
           })}

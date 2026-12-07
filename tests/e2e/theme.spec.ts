@@ -59,8 +59,14 @@ test.describe('themes (decision 78)', () => {
     const elf = strip.getByRole('button', { name: /^E, Elf/ });
     await expect(elf.locator('.coin')).toHaveText('E');
     const box = (await dwarf.boundingBox())!;
-    expect(box.width).toBe(44);
-    expect(box.height).toBe(44);
+    // a picture is drawn at 54 px in a 56 px button, inside the 58 px strip (decision 124); a coin stays 44 px
+    expect(box.width).toBe(56);
+    expect(box.height).toBe(56);
+    expect((await elf.boundingBox())!.width).toBe(44);
+    const pic = (await dwarf.locator('image').boundingBox())!;
+    expect(pic.width).toBeGreaterThanOrEqual(50);
+    expect(pic.width).toBeLessThanOrEqual(54);
+    expect((await strip.boundingBox())!.height).toBe(58);
     // the tap still asks "fell?"
     await dwarf.click();
     await expect(page.getByText('Dwarf fell?')).toBeVisible();

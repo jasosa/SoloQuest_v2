@@ -256,7 +256,7 @@ export function tokenBox(
 
 /**
  * The picture of a team member (`teamPicture`) in a box of a token's size, with the pack's scale and shift.
- * The strip above the board draws it smaller, by scaling the whole drawing.
+ * The strip above the board draws the same box at 54 px (decision 124), by scaling the whole drawing.
  */
 export function teamTokenBox(theme: Theme, id: string, cx: number, cy: number, unit: number) {
   const p = teamPicture(theme, id);
