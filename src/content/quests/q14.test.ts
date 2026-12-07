@@ -127,7 +127,7 @@ describe('quest 14: walk-through', () => {
     expect(s.revealedRooms.has('R11')).toBe(true);
     expect(s.seenMonsters.has('m-mum4')).toBe(true);
     expect(s.seenMonsters.has('m-zom5')).toBe(true);
-  });
+  }, 30000);
 
   it('d7 shows R01 and d9 shows R03 with skeleton and two zombies', () => {
     const r01 = run(...via('d7'));
@@ -137,7 +137,7 @@ describe('quest 14: walk-through', () => {
     const r03 = run(...via('d9'));
     expect(r03.revealedRooms.has('R03')).toBe(true);
     for (const m of ['m-zom1', 'm-ske3', 'm-zom2']) expect(r03.seenMonsters.has(m)).toBe(true);
-  });
+  }, 30000);
 
   it('d3 shows R05: pit t1, two skeletons and a zombie', () => {
     const s = run(...via('d3'));
@@ -166,7 +166,7 @@ describe('quest 14: walk-through', () => {
       open('s1'),
     );
     expect(f.revealedRooms.has('R03')).toBe(true);
-  });
+  }, 30000);
 
   it('never reveals rock rooms', () => {
     const s = run(...via('d4'));

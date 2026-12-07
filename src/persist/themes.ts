@@ -88,11 +88,44 @@ interface PackRow {
   pack: StoredPack;
 }
 
+/** The list of packs reads these small rows, so it never loads the pictures. */
+interface SummaryRow {
+  id: string;
+  summary: PackSummary;
+}
+
 class ThemeDb extends Dexie {
   packs!: EntityTable<PackRow, 'id'>;
+  summaries!: EntityTable<SummaryRow, 'id'>;
   constructor(name: string) {
     super(name);
     this.version(1).stores({ packs: 'id, updatedAt' });
+    // version 2: a small row per pack for the list; packs saved before get theirs here
+    this.version(2)
+      .stores({ packs: 'id, updatedAt', summaries: 'id' })
+      .upgrade(async (tx) => {
+        const rows = await tx.table<PackRow>('packs').toArray();
+        await tx
+          .table<SummaryRow>('summaries')
+          .bulkPut(rows.map((r) => ({ id: r.id, summary: summaryOf(r.pack) })));
+      });
+  }
+}
+
+/** True when the browser refused a write because the device is out of space. */
+export function isQuotaError(e: unknown): boolean {
+  const err = e as { name?: unknown; inner?: unknown } | null;
+  if (!err || typeof err !== 'object') return false;
+  if (err.name === 'QuotaExceededError') return true;
+  return err.inner !== undefined && err.inner !== e && isQuotaError(err.inner);
+}
+
+/** Ask the browser to keep the packs when space runs low, so they stay for offline play. Best effort. */
+async function askToKeep(): Promise<void> {
+  try {
+    await navigator.storage?.persist?.();
+  } catch {
+    /* not supported: the browser decides */
   }
 }
 
@@ -107,7 +140,7 @@ export class DexieThemeStore implements ThemeStore {
   }
   async list() {
     try {
-      return (await this.db.packs.toArray()).map((r) => summaryOf(r.pack));
+      return (await this.db.summaries.toArray()).map((r) => r.summary);
     } catch {
       return [];
     }
@@ -120,10 +153,17 @@ export class DexieThemeStore implements ThemeStore {
     }
   }
   async save(pack: StoredPack) {
-    await this.db.packs.put({ id: pack.manifest.id, updatedAt: Date.now(), pack });
+    await this.db.transaction('rw', this.db.packs, this.db.summaries, async () => {
+      await this.db.packs.put({ id: pack.manifest.id, updatedAt: Date.now(), pack });
+      await this.db.summaries.put({ id: pack.manifest.id, summary: summaryOf(pack) });
+    });
+    void askToKeep();
   }
   async remove(id: string) {
-    await this.db.packs.delete(id);
+    await this.db.transaction('rw', this.db.packs, this.db.summaries, async () => {
+      await this.db.packs.delete(id);
+      await this.db.summaries.delete(id);
+    });
   }
   async getSelection(): Promise<ActiveSelection> {
     try {

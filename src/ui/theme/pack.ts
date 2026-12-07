@@ -75,6 +75,17 @@ export const tileEntries = (v: TileEntry | TileEntry[]): TileEntry[] =>
 /** An enemy id as quests write it (`iceGremlin`). */
 const EnemyKey = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,40}$/);
 
+/**
+ * A member of the team as the app names it (decision 121): a core hero, `hero:<slug>`, `merc:<slug>`,
+ * `ally:<slug>`, or a quest companion `npc:<id>`. A repeated type has its number left off (`merc:swordsman`).
+ */
+const TeamKey = z
+  .string()
+  .regex(
+    /^(barbarian|dwarf|elf|wizard|(hero|merc|ally):[a-z0-9][a-z0-9-]{0,39}|npc:[A-Za-z][A-Za-z0-9_-]{0,40})$/,
+    'use a hero id (barbarian) or hero:, merc:, ally: or npc: and a name',
+  );
+
 export const PackManifestSchema = z
   .object({
     format: z.literal('sqtextures'),
@@ -114,6 +125,8 @@ export const PackManifestSchema = z
         closed: SlotSchema.optional(),
         open: SlotSchema.optional(),
         secret: SlotSchema.optional(),
+        /** A false door, where it is known to be false (Zargon view, editor). */
+        falseDoor: SlotSchema.optional(),
       })
       .optional(),
     block: z.object({ single: SlotSchema.optional(), double: SlotSchema.optional() }).optional(),
@@ -121,6 +134,8 @@ export const PackManifestSchema = z
     monster: z.partialRecord(z.enum(MONSTER_TYPES), SlotSchema).optional(),
     /** A whole token by enemy id (an enemy of its own kind has no core type). Wins over `monster`. */
     enemy: z.record(EnemyKey, SlotSchema).optional(),
+    /** A whole picture of a team member by id (heroes, mercenaries, allies, companions), for the team strip. */
+    team: z.record(TeamKey, SlotSchema).optional(),
     /** The doors in the outer wall of the board: the iron entry and the wooden exit. */
     edgeDoor: z.partialRecord(z.enum(EDGE_DOOR_SLOTS), SlotSchema).optional(),
     /** An ice tunnel end by design number (`"1"`). */
@@ -204,12 +219,12 @@ export function manifestFiles(m: PackManifest): string[] {
     ...(m.corridor ?? []),
     m.rock,
     m.wall,
-    ...[m.door?.closed, m.door?.open, m.door?.secret, m.block?.single, m.block?.double].map(
-      (s) => s && fileOf(s),
-    ),
+    ...Object.values(m.door ?? {}).map((s) => s && fileOf(s)),
+    ...Object.values(m.block ?? {}).map((s) => s && fileOf(s)),
     ...Object.values(m.trap ?? {}).map((s) => s && fileOf(s)),
     ...Object.values(m.monster ?? {}).map((s) => s && fileOf(s)),
     ...Object.values(m.enemy ?? {}).map((s) => s && fileOf(s)),
+    ...Object.values(m.team ?? {}).map((s) => s && fileOf(s)),
     ...Object.values(m.edgeDoor ?? {}).map((s) => s && fileOf(s)),
     ...Object.values(m.tunnel ?? {}).map((s) => s && fileOf(s)),
     ...Object.values(m.tile ?? {}).flatMap((v) => (v ? tileEntries(v).map((e) => e.file) : [])),
@@ -312,6 +327,7 @@ export function themeFromPack(pack: StoredPack, url: (file: string) => string): 
   const trap = group(m.trap);
   const monster = group(m.monster);
   const enemy = group(m.enemy);
+  const team = group(m.team);
   const edgeDoor = group(m.edgeDoor);
   const tunnel = group(m.tunnel);
   const tile = some(
@@ -333,6 +349,7 @@ export function themeFromPack(pack: StoredPack, url: (file: string) => string): 
     ...(block.tunes ? { block: block.tunes } : {}),
     ...(trap.tunes ? { trap: trap.tunes } : {}),
     ...(enemy.tunes ? { enemy: enemy.tunes } : {}),
+    ...(team.tunes ? { team: team.tunes } : {}),
     ...(edgeDoor.tunes ? { edgeDoor: edgeDoor.tunes } : {}),
     ...(tunnel.tunes ? { tunnel: tunnel.tunes } : {}),
   };
@@ -364,6 +381,7 @@ export function themeFromPack(pack: StoredPack, url: (file: string) => string): 
     ...(trap.hrefs ? { trap: trap.hrefs } : {}),
     ...(monster.hrefs ? { monster: monster.hrefs } : {}),
     ...(enemy.hrefs ? { enemy: enemy.hrefs } : {}),
+    ...(team.hrefs ? { team: team.hrefs } : {}),
     ...(edgeDoor.hrefs ? { edgeDoor: edgeDoor.hrefs } : {}),
     ...(tunnel.hrefs ? { tunnel: tunnel.hrefs } : {}),
     ...(tile ? { tile } : {}),

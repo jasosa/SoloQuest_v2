@@ -154,9 +154,43 @@ test.describe('texture packs (decision 78)', () => {
     await expect(prev.getByTestId('pack-missing')).not.toContainText('monster orc');
     // the sample draws the orc with the pack's picture and everything else with the built-in drawing
     await expect(prev.locator('image')).toHaveCount(1);
+    // the false door is in the sample with its built-in cross, and listed as empty
+    await expect(prev.locator('[data-slot="door.falseDoor"] path')).toHaveCount(1);
+    await expect(prev.getByTestId('pack-missing')).toContainText('door falseDoor');
     await prev.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(prev).toHaveCount(0);
     await expect(dlg).toBeVisible();
+  });
+
+  test('Preview shows the false door picture of a pack, and it can be adjusted', async ({
+    page,
+  }) => {
+    const manifest = {
+      format: 'sqtextures',
+      version: 1,
+      id: 'false-door',
+      name: 'False door pack',
+      door: { falseDoor: 'false.png' },
+    };
+    const zip = Buffer.from(
+      zipSync({
+        'theme.json': strToU8(JSON.stringify(manifest)),
+        'false.png': new Uint8Array(PNG),
+      }),
+    );
+    await page.goto('/?nosave=1');
+    await openSettings(page);
+    await page.getByTestId('textures-link').click();
+    const dlg = page.getByRole('dialog', { name: 'Texture packs' });
+    await dlg.getByLabel('Texture pack file').setInputFiles(file('fd.sqtextures', zip));
+    await dlg.getByTestId('preview-false-door').click();
+    const prev = page.getByRole('dialog', { name: 'Preview: False door pack' });
+    const door = prev.locator('[data-slot="door.falseDoor"]');
+    await expect(door.locator('image')).toHaveCount(1);
+    await expect(door.locator('path')).toHaveCount(0);
+    await expect(prev.getByTestId('pack-missing')).not.toContainText('door falseDoor');
+    await door.click();
+    await expect(prev.getByLabel('Picture to adjust')).toHaveValue('door.falseDoor');
   });
 
   test('Preview: adjust the size and position of a picture, save it, and it is kept', async ({
@@ -198,7 +232,7 @@ test.describe('texture packs (decision 78)', () => {
       Number(((await prev.getByTestId('pack-sample').getAttribute('viewBox')) ?? '').split(' ')[2]);
     expect(await viewWidth()).toBeLessThan(300);
     await prev.getByTestId('pack-closeup').click();
-    expect(await viewWidth()).toBe(14 * 34);
+    expect(await viewWidth()).toBe(16 * 34); // the whole sample: 16 squares wide
     await prev.getByTestId('pack-closeup').click();
     expect(await viewWidth()).toBeLessThan(300);
     // a tap on + is 1%: five taps, 105%, drawn 33.6 px wide

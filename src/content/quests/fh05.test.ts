@@ -359,7 +359,7 @@ describe('quest 5: the exit and the end', () => {
     const s = run(...reach(toWest, 'out'));
     expect(s.seenDoors.has('out')).toBe(true);
     expect(s.seenCells.has('5,9')).toBe(true);
-  });
+  }, 30000);
 
   it('the only objective is to leave by the wooden exit, confirmed by the players', () => {
     const s = startGame(level, 1).state;

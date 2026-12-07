@@ -19,14 +19,15 @@ import {
   boardTilesInView,
 } from '../../engine/game/view';
 import { monsterTip } from '../play/monsterTip';
-import { boxTokenFill } from '../shared/boxColor';
+import { boxTokenFill, tokenTextOn } from '../shared/boxColor';
+import { useTokenFillContext } from '../boxBars';
 import { TRAP_NAMES } from '../play/texts';
 import type { Selection } from '../play/selection';
 import { color } from '../shared/tokens';
 import type { Fx } from '../store/gameStore';
 import { CELL as S } from './BoardView';
 import { useTheme } from '../theme/activeTheme';
-import { isThemeToken, monsterPicture, type TileKey } from '../theme/theme';
+import { monsterPicture, type TileKey } from '../theme/theme';
 import {
   BoardArt,
   blockPiece,
@@ -186,6 +187,7 @@ export function PlayBoard({
   zargonView = false,
 }: PlayBoardProps) {
   const theme = useTheme();
+  const fills = useTokenFillContext();
   const { board } = level;
   const W = board.width;
   const H = board.height;
@@ -959,7 +961,9 @@ export function PlayBoard({
     const stampIndex = freshOrder.indexOf(m.id);
     const hurt = m.maxBody > 1 && m.body < m.maxBody;
     const pic = monsterPicture(theme, m.image, m.pictureType, m.enemy);
-    const whole = isThemeToken(theme, m.image, m.pictureType, m.enemy); // a theme token has its own frame
+    const own = m.image !== undefined; // a picture, own or the pack's, is the whole token
+    const fill = boxTokenFill(m.box, fills);
+    const rim = tokenTextOn(fill);
     tokens.push(
       <g key={`m${m.id}`}>
         {selected && <circle cx={cx} cy={cy} r={19} fill={color.sel} className="selring" />}
@@ -967,43 +971,16 @@ export function PlayBoard({
           className={'tok' + (stampIndex >= 0 ? ' stamp' : '')}
           style={stampIndex >= 0 ? { animationDelay: `${380 + 70 * stampIndex}ms` } : undefined}
         >
-          {!whole && (
-            <circle
-              cx={cx}
-              cy={cy}
-              r={13.5}
-              fill={boxTokenFill(m.box)}
-              stroke={color.tokenText}
-              strokeWidth={2}
-            />
-          )}
+          {!pic && <circle cx={cx} cy={cy} r={13.5} fill={fill} stroke={rim} strokeWidth={2} />}
           {pic ? (
             <>
-              {whole ? (
-                <image
-                  href={pic}
-                  {...tokenBox(theme, m.type, cx, cy, S, m.enemy)}
-                  preserveAspectRatio="xMidYMid meet"
-                  data-token-image={m.id}
-                  data-themed="token"
-                />
-              ) : (
-                <>
-                  <clipPath id={`clip-${m.id}`}>
-                    <circle cx={cx} cy={cy} r={12.5} />
-                  </clipPath>
-                  <image
-                    href={pic}
-                    x={cx - 12.5}
-                    y={cy - 12.5}
-                    width={25}
-                    height={25}
-                    preserveAspectRatio="xMidYMid slice"
-                    clipPath={`url(#clip-${m.id})`}
-                    data-token-image={m.id}
-                  />
-                </>
-              )}
+              <image
+                href={pic}
+                {...tokenBox(theme, m.type, cx, cy, S, m.enemy, own)}
+                preserveAspectRatio="xMidYMid meet"
+                data-token-image={m.id}
+                data-themed={own ? undefined : 'token'}
+              />
               <rect
                 x={cx - 9}
                 y={cy + 5}
@@ -1030,7 +1007,7 @@ export function PlayBoard({
               x={cx}
               y={cy + 4.2}
               textAnchor="middle"
-              fill={color.tokenText}
+              fill={rim}
               fontFamily="Bonum"
               fontWeight={700}
               fontSize={11.5}

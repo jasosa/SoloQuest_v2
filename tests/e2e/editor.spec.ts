@@ -1368,6 +1368,9 @@ test.describe('editor: problems panel and playtest', () => {
   test('playtest plays the draft; Zargon view shows what is hidden and changes nothing', async ({
     page,
   }) => {
+    await page.addInitScript(() =>
+      localStorage.setItem('soloquest-box-colors', JSON.stringify({ core: '#3b4a78' })),
+    );
     await page.goto('/?editor=1&nosave=1');
     await page.getByRole('button', { name: /^Open quest/ }).click();
     await page.getByLabel('Bundled quest').selectOption('1');
@@ -1391,6 +1394,10 @@ test.describe('editor: problems panel and playtest', () => {
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('[data-zmonster]')).not.toHaveCount(0);
     await expect(page.locator('[data-zdoor]')).not.toHaveCount(0);
+    // the ghost tokens follow the box colour and stay dashed
+    const ghost = page.locator('[data-zmonster] circle').first();
+    await expect(ghost).toHaveAttribute('fill', '#3b4a78');
+    await expect(ghost).toHaveAttribute('stroke-dasharray', '3 2');
     // a view only: the game itself is the same
     await expect(page.locator('.turn')).toHaveText(turn!);
     await expect(page.locator('[data-monster]')).toHaveCount(seen);

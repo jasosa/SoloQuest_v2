@@ -1,6 +1,8 @@
+import { HEROES } from '../../engine/data/heroes';
 import { FURNITURE_TYPES, MONSTER_TYPES, TRAP_KINDS } from '../../engine/quest/schema';
-import { tileEntries, type PackManifest } from './pack';
-import { TILE_KEYS, TOKEN_SIZE } from './theme';
+import { tr } from '../../i18n/translate';
+import { manifestFiles, tileEntries, type PackManifest } from './pack';
+import { BLOCK_SLOTS, DOOR_SLOTS, TEAM_COIN, TILE_KEYS, TOKEN_SIZE } from './theme';
 
 /**
  * Checks of a texture pack for its author (the pack preview): pictures that are much smaller than they
@@ -26,6 +28,8 @@ const SHARP = 2;
 /** A picture this much smaller than what it needs is reported (a little less is fine). */
 const TOLERANCE = 0.75;
 const BOARD_RATIO = 26 / 19;
+/** A furniture picture whose shape is this far from its `cells` (10%) is reported. */
+const SHAPE_TOLERANCE = 0.1;
 
 const scaleOf = (slot: unknown): number =>
   typeof slot === 'object' && slot && 'scale' in slot && typeof slot.scale === 'number'
@@ -38,9 +42,14 @@ const fileOf = (slot: unknown): string | undefined =>
       ? slot.file
       : undefined;
 
+/** A png or jpeg bigger than this (in bytes) is reported: the same picture is much smaller as webp. */
+export const BIG_PICTURE_BYTES = 300 * 1024;
+
 export function checkPack(
   m: PackManifest,
   sizes: Readonly<Record<string, PictureSize>>,
+  /** The size of each picture file in bytes. Without it the size is not checked. */
+  bytes: Readonly<Record<string, number>> = {},
 ): PackCheck {
   const warnings: string[] = [];
   const missing: string[] = [];
@@ -57,6 +66,19 @@ export function checkPack(
         `${label}: ${size.w} x ${size.h} px, shown about ${Math.round(shown)} px wide. It needs about ${needed} px to stay sharp on a tablet.`,
       );
   };
+
+  // Big png and jpeg files: webp is much smaller and loads faster on a tablet
+  for (const file of manifestFiles(m)) {
+    const n = bytes[file];
+    if (n !== undefined && n > BIG_PICTURE_BYTES && /\.(png|jpe?g)$/i.test(file))
+      warnings.push(
+        tr(
+          'theme.check.bigPicture',
+          '{file}: {kb} KB. Saved as webp it would be much smaller and load faster.',
+          { file, kb: Math.round(n / 1024) },
+        ),
+      );
+  }
 
   // The board
   if (!m.board) missing.push('board picture');
@@ -82,7 +104,8 @@ export function checkPack(
     else soft(`monster ${t}`, monsters[t], TOKEN_SIZE);
   }
 
-  // Furniture
+  // Furniture: the picture keeps its proportions in its footprint, so a shape unlike its `cells`
+  // leaves part of the footprint empty, and a picture with no `cells` is never turned to fit it
   const furniture = m.furniture ?? {};
   for (const t of FURNITURE_TYPES) {
     const f = furniture[t];
@@ -91,27 +114,53 @@ export function checkPack(
       continue;
     }
     if (f.cells) soft(`furniture ${t}`, f, Math.max(f.cells[0], f.cells[1]) * SQUARE);
+    const size = sizes[f.file];
+    if (!size || size.h === 0) continue;
+    const ratio = size.w / size.h;
+    if (f.cells) {
+      const [cw, ch] = f.cells;
+      if (Math.abs(ratio / (cw / ch) - 1) > SHAPE_TOLERANCE)
+        warnings.push(
+          tr(
+            'theme.check.furnitureNotShapeOfCells',
+            'furniture {type}: {w} x {h} px is not the shape of its cells ({cw} x {ch} squares), so it does not fill its squares.',
+            { type: t, w: size.w, h: size.h, cw, ch },
+          ),
+        );
+    } else if (!f.corner && Math.abs(ratio - 1) > SHAPE_TOLERANCE)
+      // a corner piece (stairs) is turned by its corner, so it needs no cells
+      warnings.push(
+        tr(
+          'theme.check.furnitureNoCellsNotSquare',
+          'furniture {type}: {w} x {h} px is not square and has no cells, so it is not turned when a piece stands the other way. Add cells: its size in squares as drawn.',
+          { type: t, w: size.w, h: size.h },
+        ),
+      );
   }
 
   // Doors, blocks, traps
-  for (const k of ['closed', 'open', 'secret'] as const) {
+  for (const k of DOOR_SLOTS) {
     const slot = m.door?.[k];
     if (!slot) missing.push(`door ${k}`);
     else soft(`door ${k}`, slot, SQUARE);
   }
-  for (const [k, w] of [
-    ['single', SQUARE],
-    ['double', SQUARE * 2],
-  ] as const) {
+  for (const k of BLOCK_SLOTS) {
     const slot = m.block?.[k];
     if (!slot) missing.push(`block ${k}`);
-    else soft(`block ${k}`, slot, w);
+    else soft(`block ${k}`, slot, k === 'double' ? SQUARE * 2 : SQUARE);
   }
   for (const k of ['armed', ...TRAP_KINDS] as const) {
     const slot = m.trap?.[k];
     if (!slot) missing.push(`trap ${k}`);
     else soft(`trap ${k}`, slot, SQUARE);
   }
+
+  // The team strip: the four core heroes are listed when missing; any other member the pack names is checked
+  for (const h of HEROES) {
+    const slot = m.team?.[h];
+    if (!slot) missing.push(`hero ${h}`);
+  }
+  for (const [id, slot] of Object.entries(m.team ?? {})) soft(`team ${id}`, slot, TEAM_COIN);
 
   // Expansion slots: an enemy token is shown like a monster token, an edge door and a tunnel in one square
   for (const [id, slot] of Object.entries(m.enemy ?? {})) soft(`enemy ${id}`, slot, TOKEN_SIZE);

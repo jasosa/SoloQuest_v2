@@ -3,8 +3,10 @@ import { color } from '../shared/tokens';
 import {
   TOKEN_SIZE,
   tileFor,
+  teamPicture,
   tilePictureFor,
   tuned,
+  type DoorSlot,
   type EdgeDoorSlot,
   type Theme,
   type TileKey,
@@ -163,10 +165,14 @@ export function wallSegment(
   );
 }
 
-/** A door at (cx, cy), `size` px wide: the theme's picture, or null for the built-in drawing. */
+/**
+ * A door centered on its wall edge at (cx, cy), `size` px wide: the theme's picture, or null for the
+ * built-in drawing. Closed, open and false door pictures are stretched over one square by the door's
+ * thickness; a secret door keeps its proportions and stands with its bottom edge on the wall.
+ */
 export function doorPiece(
   theme: Theme,
-  kind: 'closed' | 'open' | 'secret',
+  kind: DoorSlot,
   cx: number,
   cy: number,
   vertical: boolean,
@@ -237,12 +243,24 @@ export function tokenBox(
   cy: number,
   unit: number,
   enemy?: string,
+  own = false,
 ) {
-  const tune =
-    enemy !== undefined && theme.enemy?.[enemy] !== undefined
+  // an enemy's own picture is not the pack's: the pack's scale and shift do not apply to it
+  const tune = own
+    ? undefined
+    : enemy !== undefined && theme.enemy?.[enemy] !== undefined
       ? theme.tune?.enemy?.[enemy]
       : theme.tune?.monster?.[type];
   return tuned(cx, cy, TOKEN_SIZE, TOKEN_SIZE, unit, tune);
+}
+
+/**
+ * The picture of a team member (`teamPicture`) in a box of a token's size, with the pack's scale and shift.
+ * The strip above the board draws the same box at 54 px (decision 124), by scaling the whole drawing.
+ */
+export function teamTokenBox(theme: Theme, id: string, cx: number, cy: number, unit: number) {
+  const p = teamPicture(theme, id);
+  return p ? { href: p.href, ...tuned(cx, cy, TOKEN_SIZE, TOKEN_SIZE, unit, p.tune) } : undefined;
 }
 
 type Sq = readonly [number, number];

@@ -78,7 +78,9 @@ import { useTheme } from '../theme/activeTheme';
 import { boxOfQuest, setQuestBox } from '../theme/questBox';
 import { FullMessage, ToastBox, toastMs } from '../shared/Toast';
 import { useWakeLock } from '../shared/useWakeLock';
-import { isThemeToken, monsterPicture } from '../theme/theme';
+import { monsterPicture } from '../theme/theme';
+import { boxTokenFill, tokenTextOn } from '../shared/boxColor';
+import { useTokenFillContext } from '../boxBars';
 import { ZargonDialog } from './ZargonDialog';
 import { turnSequence } from './zargonView';
 import { ordersFor, turnProgress } from '../../engine/zargon';
@@ -1644,7 +1646,8 @@ function RosterRow({
   }, [focus]);
   const theme = useTheme();
   const pic = monsterPicture(theme, m.image, m.pictureType, m.enemy);
-  const whole = isThemeToken(theme, m.image, m.pictureType, m.enemy);
+  const fills = useTokenFillContext();
+  const fill = boxTokenFill(m.box, fills);
   return (
     <li
       ref={ref}
@@ -1660,15 +1663,14 @@ function RosterRow({
     >
       <button data-hit disabled={m.dead} onClick={onTap}>
         <span
-          className={
-            'coin' +
-            (m.dead ? ' off' : '') +
-            // i18n-ok: a box name
-            (m.box === 'Frozen Horror' ? ' ice' : '') +
-            (pic ? ' pic' : '') +
-            (pic && whole ? ' whole' : '')
+          className={'coin' + (m.dead ? ' off' : '') + (pic ? ' pic whole' : '')}
+          style={
+            pic
+              ? { backgroundImage: `url(${pic})` }
+              : m.dead
+                ? undefined
+                : { background: fill, color: tokenTextOn(fill) }
           }
-          style={pic ? { backgroundImage: `url(${pic})` } : undefined}
           data-coin-image={pic ? m.id : undefined}
         >
           {pic ? <span className="tag">{code}</span> : code}

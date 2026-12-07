@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  isQuotaError,
   NO_SELECTION,
   type ActiveSelection,
   type PackSummary,
@@ -110,12 +111,17 @@ export function TexturesDialog({ store, onClose }: { store: ThemeStore; onClose(
     const replaced = packs.some((p) => p.id === r.pack.manifest.id);
     try {
       await store.save(r.pack);
-    } catch {
+    } catch (e) {
       setMessage({
-        text: t(
-          'theme.TexturesDialog.theTexturePackCould',
-          'The texture pack could not be stored on this device.',
-        ),
+        text: isQuotaError(e)
+          ? t(
+              'theme.TexturesDialog.noSpaceForPack',
+              'This device has no space left for this pack. Delete a pack or free space, then import it again.',
+            )
+          : t(
+              'theme.TexturesDialog.theTexturePackCould',
+              'The texture pack could not be stored on this device.',
+            ),
         bad: true,
       });
       return;
@@ -303,12 +309,17 @@ export function TexturesDialog({ store, onClose }: { store: ThemeStore; onClose(
             const next: StoredPack = { ...previewing, manifest };
             try {
               await store.save(next);
-            } catch {
+            } catch (e) {
               setMessage({
-                text: t(
-                  'theme.TexturesDialog.theChangesCouldNot',
-                  'The changes could not be stored on this device.',
-                ),
+                text: isQuotaError(e)
+                  ? t(
+                      'theme.TexturesDialog.noSpaceForChanges',
+                      'This device has no space left for these changes. Delete a pack or free space.',
+                    )
+                  : t(
+                      'theme.TexturesDialog.theChangesCouldNot',
+                      'The changes could not be stored on this device.',
+                    ),
                 bad: true,
               });
               return;

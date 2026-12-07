@@ -8,6 +8,8 @@ import { Fragment } from 'react';
 import { labelOf, type TeamMember } from '../../engine/data/team';
 import { t } from '../../i18n/t';
 import { MarginNote } from '../shared/MarginNote';
+import { useTheme } from '../theme/activeTheme';
+import { TOKEN_SIZE, teamPicture, tuned, type Tune } from '../theme/theme';
 import { teamCodes, type CodeEntry } from './teamCodes';
 import { companionsOf, personOf, type Person } from './teamView';
 
@@ -15,6 +17,30 @@ import { companionsOf, personOf, type Person } from './teamView';
 export const companionKey = (id: string): string => `npc:${id}`;
 
 const NO_ANCHOR = { x: 0, y: 0 };
+
+/**
+ * A team picture draws its 32 px token box at 54 px (decision 124) inside a 56 px button, so the viewBox
+ * is this much bigger than the 32 px box. The strip is 58 px high. The 56 px size is also in play.css.
+ */
+const BUTTON = 56;
+const PIC = 54;
+const VIEW = (BUTTON * TOKEN_SIZE) / PIC;
+
+/** The picture a pack gives a member (decision 121): the whole coin, with the pack's size and shift. */
+function TeamPicture({ href, tune }: { href: string; tune: Tune | undefined }) {
+  const box = tuned(VIEW / 2, VIEW / 2, TOKEN_SIZE, TOKEN_SIZE, 34, tune);
+  return (
+    <svg
+      className="team-pic"
+      width={BUTTON}
+      height={BUTTON}
+      viewBox={`0 0 ${VIEW} ${VIEW}`}
+      aria-hidden="true"
+    >
+      <image href={href} {...box} preserveAspectRatio="xMidYMid meet" />
+    </svg>
+  );
+}
 
 function numbersOf(p: Person): string {
   const parts = [
@@ -77,6 +103,7 @@ export function TeamStrip({
   onFell(id: string): void;
   onClose(): void;
 }) {
+  const theme = useTheme();
   const companions = companionsOf(inPlay, team);
   const all: CodeEntry[] = [
     ...team.map((m) => ({ id: m.id, name: m.name, kind: m.kind })),
@@ -112,11 +139,11 @@ export function TeamStrip({
   ].filter((g) => g.length > 0);
   if (entries.length === 0) return null;
 
-  const note = (e: Entry) =>
+  const note = (e: Entry, withPic: boolean) =>
     e.kind === 'companion' ? (
       <MarginNote
         anchor={NO_ANCHOR}
-        below={{ x: 22 }}
+        below={{ x: withPic ? BUTTON / 2 : 22 }}
         kind={kindLabel(e.kind)}
         title={e.name}
         onClose={onClose}
@@ -127,7 +154,7 @@ export function TeamStrip({
     ) : (
       <MarginNote
         anchor={NO_ANCHOR}
-        below={{ x: 22 }}
+        below={{ x: withPic ? BUTTON / 2 : 22 }}
         kind={kindLabel(e.kind)}
         title={t('play.TeamStrip.fell', '{name} fell?', { name: e.name })}
         onClose={onClose}
@@ -169,34 +196,44 @@ export function TeamStrip({
                     code: e.code,
                     name: e.name,
                   });
+            const pic = e.fell ? undefined : teamPicture(theme, e.key);
             return (
-              <span className="team-slot" key={e.key}>
+              <span className={'team-slot' + (pic ? ' pic' : '')} key={e.key}>
                 <button
                   data-hit
-                  className={'team-btn' + (isOpen ? ' sel' : '') + (e.fell ? ' fallen' : '')}
+                  className={
+                    'team-btn' +
+                    (pic ? ' pic' : '') +
+                    (isOpen ? ' sel' : '') +
+                    (e.fell ? ' fallen' : '')
+                  }
                   disabled={e.fell}
                   aria-expanded={isOpen}
                   aria-label={label}
                   onClick={() => (isOpen ? onClose() : onOpen(e.key))}
                 >
-                  <span
-                    className={
-                      'coin team-coin ' +
-                      (e.fell
-                        ? 'off'
-                        : e.kind === 'hero'
-                          ? 'hero'
-                          : e.kind === 'companion'
-                            ? 'npc'
-                            : 'helper') +
-                      (e.code.length > 2 ? ' long' : '')
-                    }
-                    aria-hidden="true"
-                  >
-                    {e.code}
-                  </span>
+                  {pic ? (
+                    <TeamPicture {...pic} />
+                  ) : (
+                    <span
+                      className={
+                        'coin team-coin ' +
+                        (e.fell
+                          ? 'off'
+                          : e.kind === 'hero'
+                            ? 'hero'
+                            : e.kind === 'companion'
+                              ? 'npc'
+                              : 'helper') +
+                        (e.code.length > 2 ? ' long' : '')
+                      }
+                      aria-hidden="true"
+                    >
+                      {e.code}
+                    </span>
+                  )}
                 </button>
-                {isOpen && !e.fell && note(e)}
+                {isOpen && !e.fell && note(e, pic !== undefined)}
               </span>
             );
           })}

@@ -102,16 +102,31 @@ export interface TilePicture {
   readonly offset?: readonly [number, number];
 }
 
+/**
+ * The door pictures. `falseDoor` is seen only where a false door is known to be false (Zargon view
+ * before the heroes see it, the editor map); in play the heroes see it as a closed door.
+ */
+export const DOOR_SLOTS = ['closed', 'open', 'secret', 'falseDoor'] as const;
+export type DoorSlot = (typeof DOOR_SLOTS)[number];
+
+/** Blocked squares: one square, and two side by side. A larger block is drawn square by square. */
+export const BLOCK_SLOTS = ['single', 'double'] as const;
+export type BlockSlot = (typeof BLOCK_SLOTS)[number];
+
 /** The size of a monster token, in px at 34 px a square: a little less than one square. */
 export const TOKEN_SIZE = 32;
+
+/** The picture area of a team coin in the strip above the board, in px (the coin is 30 px in a 44 px target). */
+export const TEAM_COIN = 30;
 
 /** The adjustments of the pictures of a theme, by slot. Only slots that have one are listed. */
 export interface ThemeTune {
   readonly monster?: Readonly<Partial<Record<MonsterType, Tune>>>;
-  readonly door?: Readonly<Partial<Record<'closed' | 'open' | 'secret', Tune>>>;
-  readonly block?: Readonly<Partial<Record<'single' | 'double', Tune>>>;
+  readonly door?: Readonly<Partial<Record<DoorSlot, Tune>>>;
+  readonly block?: Readonly<Partial<Record<BlockSlot, Tune>>>;
   readonly trap?: Readonly<Partial<Record<TrapSlot, Tune>>>;
   readonly enemy?: Readonly<Partial<Record<string, Tune>>>;
+  readonly team?: Readonly<Partial<Record<string, Tune>>>;
   readonly edgeDoor?: Readonly<Partial<Record<EdgeDoorSlot, Tune>>>;
   readonly tunnel?: Readonly<Partial<Record<TunnelDesign, Tune>>>;
 }
@@ -145,6 +160,8 @@ export interface Theme {
     readonly open?: string;
     /** Seen by Zargon only: a door the heroes have not found yet. */
     readonly secret?: string;
+    /** A false door where it is known to be false (Zargon view, editor). Without it: a cross. */
+    readonly falseDoor?: string;
   };
   /**
    * The whole token of each monster type (its own frame included). An enemy's own image from
@@ -152,7 +169,7 @@ export interface Theme {
    */
   readonly monster?: Readonly<Partial<Record<MonsterType, string>>>;
   /** Blocked squares: one square, and two squares side by side. */
-  readonly block?: { readonly single?: string; readonly double?: string };
+  readonly block?: Readonly<Partial<Record<BlockSlot, string>>>;
   /**
    * Traps. `armed` is what the heroes see before a trap springs (its kind stays hidden). A picture per
    * kind is shown once it is known: a sprung pit, a fallen block, and, for Zargon, every trap.
@@ -163,6 +180,12 @@ export interface Theme {
    * base type, and an enemy's own image from the Library still wins over both.
    */
   readonly enemy?: Readonly<Partial<Record<string, string>>>;
+  /**
+   * The whole picture of a member of the team, by the id of the member (decision 121): a core hero
+   * (`barbarian`), a hero of a pack (`hero:female-barbarian`), `merc:<slug>`, `ally:<slug>` or a quest
+   * companion (`npc:<id>`). It replaces the letter coin of the team strip. Not drawn on the board.
+   */
+  readonly team?: Readonly<Partial<Record<string, string>>>;
   /** Doors in the outer wall of the board (Frozen Horror): the iron entry and the wooden exit. */
   readonly edgeDoor?: Readonly<Partial<Record<EdgeDoorSlot, string>>>;
   /** An ice tunnel end, by design number. A design without a picture keeps the drawn look. */
@@ -188,6 +211,7 @@ export function mergeThemes(parent: Theme, child: Theme): Theme {
     'monster',
     'furniture',
     'enemy',
+    'team',
     'edgeDoor',
     'tunnel',
     'tile',
@@ -198,7 +222,16 @@ export function mergeThemes(parent: Theme, child: Theme): Theme {
   }
   if (parent.tune || child.tune) {
     const tune: Record<string, unknown> = { ...(parent.tune ?? {}), ...(child.tune ?? {}) };
-    for (const k of ['monster', 'door', 'block', 'trap', 'enemy', 'edgeDoor', 'tunnel'] as const) {
+    for (const k of [
+      'monster',
+      'door',
+      'block',
+      'trap',
+      'enemy',
+      'team',
+      'edgeDoor',
+      'tunnel',
+    ] as const) {
       const a = parent.tune?.[k];
       const b = child.tune?.[k];
       if (a && b) tune[k] = { ...a, ...b };
@@ -296,6 +329,39 @@ export function tilePictureFor(
     const [a, b] = picture.cells;
     if (a === w && b === h) return { picture, turned: false };
     if (a === h && b === w) return { picture, turned: true };
+  }
+  return undefined;
+}
+
+/**
+ * The key a pack uses for a member of the team: the member id, with the number of a repeated type left
+ * off (`merc:swordsman-2` is a second `merc:swordsman`), so one picture dresses every one of a type.
+ * Only `merc:` and `ally:` ids lose their digits; a hero or companion id keeps them.
+ */
+export function teamKeys(id: string): string[] {
+  const plain = /^(merc|ally):/.test(id) ? id.replace(/-\d+$/, '') : id;
+  return plain === id ? [id] : [id, plain];
+}
+
+/**
+ * The picture a theme has for a member of the team, and its tune. Undefined: the letter coin stays.
+ * A mercenary with no `team` picture takes the pack's `enemy` picture of the same type (decision 123),
+ * with that enemy's tune, as a whole token.
+ */
+export function teamPicture(
+  theme: Theme,
+  id: string,
+): { href: string; tune: Tune | undefined } | undefined {
+  const keys = teamKeys(id);
+  for (const k of keys) {
+    const href = theme.team?.[k];
+    if (href !== undefined) return { href, tune: theme.tune?.team?.[k] };
+  }
+  const merc = keys[keys.length - 1];
+  if (merc?.startsWith('merc:')) {
+    const slug = merc.slice('merc:'.length);
+    const href = theme.enemy?.[slug];
+    if (href !== undefined) return { href, tune: theme.tune?.enemy?.[slug] };
   }
   return undefined;
 }

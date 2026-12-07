@@ -42,8 +42,11 @@ export const TEST_BOARD_THEME: Theme = {
     closed: svg('#8a5a2b'),
     open: svg('#4a3a2a'),
     secret: svg('#7a2a7a'),
+    falseDoor: svg('#555555'),
   },
   monster: { orc: svg('#6a1b9a'), skeleton: svg('#eeeeee') },
+  // the Dwarf has a picture in the team strip, the Elf keeps the letter coin
+  team: { dwarf: svg('#b5651d', '<circle cx="34" cy="17" r="16" fill="#f2ebdd"/>') },
   // orcs are drawn twice as big, to check the pack's scale
   tune: { monster: { orc: { scale: 2 } } },
   block: { single: svg('#2b2b2b'), double: svg('#3b3b3b') },

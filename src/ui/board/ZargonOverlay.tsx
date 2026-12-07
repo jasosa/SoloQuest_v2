@@ -5,9 +5,11 @@
  */
 import { areaAt, isWallBetween, type Cell } from '../../engine/board/board';
 import { cellKey, type Level } from '../../engine/board/level';
-import { pictureTypeOf } from '../../engine/data/enemies';
+import { boxOfMonster, pictureTypeOf, resolveMonster } from '../../engine/data/enemies';
 import type { GameState } from '../../engine/game/state';
 import { MONSTER_LETTER } from '../play/monsterCodes';
+import { boxTokenFill, tokenTextOn } from '../shared/boxColor';
+import { useTokenFillContext } from '../boxBars';
 import { color } from '../shared/tokens';
 import { CELL as S } from './BoardView';
 import { useTheme } from '../theme/activeTheme';
@@ -19,7 +21,7 @@ import {
   tokenBox,
   wallSegment,
 } from '../theme/draw';
-import { isThemeToken, monsterPicture } from '../theme/theme';
+import { monsterPicture } from '../theme/theme';
 import { Furniture } from './Furniture';
 import { hiddenView, type HiddenTrap } from './hiddenView';
 
@@ -45,6 +47,7 @@ const TRAP_LETTER: Record<HiddenTrap['kind'], string> = {
 
 export function ZargonOverlay({ level, state }: { level: Level; state: GameState }) {
   const theme = useTheme();
+  const fills = useTokenFillContext();
   const { board } = level;
   const hv = hiddenView(level, state);
   const floors: React.ReactNode[] = [];
@@ -105,8 +108,16 @@ export function ZargonOverlay({ level, state }: { level: Level; state: GameState
     const cy = (vertical ? ey + 0.5 : ey) * S;
     const w = vertical ? 10 : 24;
     const h = vertical ? 24 : 10;
-    const piece = doorPiece(theme, d.kind === 'secret' ? 'secret' : 'closed', cx, cy, vertical, S);
-    if (piece && d.kind !== 'false')
+    // a false door has its own picture here (Zargon knows it is false), or keeps its cross
+    const piece = doorPiece(
+      theme,
+      d.kind === 'secret' ? 'secret' : d.kind === 'false' ? 'falseDoor' : 'closed',
+      cx,
+      cy,
+      vertical,
+      S,
+    );
+    if (piece)
       return (
         <g key={`zd${d.id}`} data-zdoor={d.id} data-kind={d.kind}>
           {piece}
@@ -139,25 +150,28 @@ export function ZargonOverlay({ level, state }: { level: Level; state: GameState
     const cx = (m.cell[0] + 0.5) * S;
     const cy = (m.cell[1] + 0.5) * S;
     const pt = pictureTypeOf(m, level.quest.enemyDefs);
-    const pic = monsterPicture(theme, undefined, pt, m.enemy);
-    if (pic && isThemeToken(theme, undefined, pt, m.enemy))
+    const own = resolveMonster(m, level.quest.enemyDefs).image;
+    const pic = monsterPicture(theme, own, pt, m.enemy);
+    if (pic)
       return (
         <g key={`zm${m.id}`} data-zmonster={m.id}>
           <image
             href={pic}
-            {...tokenBox(theme, m.type, cx, cy, S, m.enemy)}
+            {...tokenBox(theme, m.type, cx, cy, S, m.enemy, own !== undefined)}
             preserveAspectRatio="xMidYMid meet"
           />
         </g>
       );
+    const fill = boxTokenFill(boxOfMonster(m, level.quest.enemyDefs), fills);
+    const rim = tokenTextOn(fill);
     return (
       <g key={`zm${m.id}`} data-zmonster={m.id}>
         <circle
           cx={cx}
           cy={cy}
           r={13.5}
-          fill="var(--green)"
-          stroke={color.tokenText}
+          fill={fill}
+          stroke={rim}
           strokeWidth={2}
           strokeDasharray="3 2"
         />
@@ -165,7 +179,7 @@ export function ZargonOverlay({ level, state }: { level: Level; state: GameState
           x={cx}
           y={cy + 4.2}
           textAnchor="middle"
-          fill={color.tokenText}
+          fill={rim}
           fontFamily="Bonum"
           fontWeight={700}
           fontSize={11.5}

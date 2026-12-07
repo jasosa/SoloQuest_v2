@@ -39,6 +39,7 @@ export interface Box {
 
 export type Placed =
   | { kind: 'enemy'; id: string; x: number; y: number }
+  | { kind: 'team'; id: string; x: number; y: number }
   | { kind: 'block'; id: string; x: number; y: number }
   | { kind: 'edgeDoor'; id: string; x: number; y: number }
   | { kind: 'tunnel'; id: string; x: number; y: number }
@@ -63,7 +64,7 @@ export interface ExpansionLayout {
 
 /**
  * Where each picture of an expansion theme sits in the sample, in squares. Row 0: enemy tokens and the
- * block. Row 2: the entry and exit doors (each on its own wall line) and the tunnel designs the pack has.
+ * block. Row 1: team pictures. Row 2: the entry and exit doors (each on its own wall line) and the tunnel designs the pack has.
  * Below: every tile picture, side by side as they fit, a square apart.
  */
 export function expansionLayout(theme: Theme): ExpansionLayout {
@@ -78,6 +79,14 @@ export function expansionLayout(theme: Theme): ExpansionLayout {
     items.push({ kind: 'enemy', id, x, y: 0 });
     one(`enemy.${id}`, x, 0);
     x += 1;
+  }
+  // team pictures: row 1, from the left
+  let tx = 0;
+  for (const id of Object.keys(theme.team ?? {})) {
+    if (tx >= EXPANSION_COLS) break;
+    items.push({ kind: 'team', id, x: tx, y: 1 });
+    one(`team.${id}`, tx, 1);
+    tx += 1;
   }
   if (theme.block?.single) {
     items.push({ kind: 'block', id: 'block.single', x: x + 1, y: 0 });

@@ -440,6 +440,7 @@ test.describe('designer: the library', () => {
     await page.mouse.click(box.x + ((4 + 0.5) * 34 + 2) * k, box.y + ((17 + 0.5) * 34 + 2) * k);
     // the picture is on the editor token
     await expect(page.locator('[data-monster="m1"] [data-token-image="m1"]')).toHaveCount(1);
+    await expect(page.locator('[data-monster="m1"] circle[r="13.5"]')).toHaveCount(0);
     // the Monsters tab shows its own stats and no type to pick
     await page.getByRole('tab', { name: 'Monsters' }).click();
     await page.getByTestId('monster-list').getByRole('button').first().click();

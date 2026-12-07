@@ -3,9 +3,11 @@
  * a quest or an item that belongs to a box takes the colour of that box from My collection; whatever the
  * player made, and anything that cannot be linked to a box, is neutral.
  */
+import { useMemo } from 'react';
 import { CORE_PACK } from '../engine/pack/registry';
-import { useBoxColors } from './collection';
+import { useBoxColors, useChosenBoxColors } from './collection';
 import { packs } from './packs';
+import type { TokenFillContext } from './shared/boxColor';
 
 /** The bar of what the player made (a quest, an enemy, a library item): an existing token. */
 export const NEUTRAL_BAR = 'var(--muted)';
@@ -49,4 +51,16 @@ export function useBarContext(): BarContext {
   const list = packs.packs.map((p) => ({ id: p.manifest.id, name: p.manifest.name }));
   const colors = useBoxColors(list.map((p) => p.id));
   return { colors, packs: list };
+}
+
+/** The lookup for monster tokens and roster coins: the colours the player chose, and the boxes. */
+export function useTokenFillContext(): TokenFillContext {
+  const chosen = useChosenBoxColors();
+  return useMemo(
+    () => ({
+      chosen,
+      packs: packs.packs.map((p) => ({ id: p.manifest.id, name: p.manifest.name })),
+    }),
+    [chosen],
+  );
 }

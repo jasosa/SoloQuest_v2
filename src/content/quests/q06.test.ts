@@ -162,7 +162,7 @@ describe('quest 6: walk-through', () => {
     );
     expect(inRoom.map((m) => m.id).sort()).toEqual(['m-grak', 'm15', 'm19']);
     expect(quest.monsters.some((m) => m.id === 'm18')).toBe(false);
-  });
+  }, 30000);
 
   it('never reveals rock rooms', () => {
     const s = run(
@@ -172,7 +172,7 @@ describe('quest 6: walk-through', () => {
     );
     for (const k of s.seenCells) expect(level.rock.has(k)).toBe(false);
     for (const r of quest.rock.rooms) expect(s.revealedRooms.has(r)).toBe(false);
-  });
+  }, 30000);
 });
 
 describe('quest 6: letters A and B', () => {

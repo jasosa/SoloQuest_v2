@@ -339,6 +339,15 @@ aside {
 .team-btn.sel {
   background: radial-gradient(circle, var(--sel) 0 21px, transparent 22px);
 }
+/* a team picture (decision 124): 54 px picture in a 56 px button, the strip is 58 px high */
+.team-slot.pic,
+.team-btn.pic {
+  width: 56px;
+  height: 56px;
+}
+.team-btn.pic.sel {
+  background: radial-gradient(circle, var(--sel) 0 27px, transparent 28px);
+}
 .team-btn:active:not(:disabled) {
   transform: translate(1px, 1px);
 }
@@ -715,6 +724,12 @@ header .goalline b {
   background-size: contain;
   background-repeat: no-repeat;
   background-color: transparent;
+  border-radius: 0;
+}
+/* a slain monster with a picture: the picture fades, as the plain coin turns --off */
+.roster li.dead .coin.pic {
+  filter: grayscale(1);
+  opacity: 0.5;
 }
 
 /* ---------- adding a monster in play (decision 66) ---------- */
@@ -1003,4 +1018,8 @@ header .goalline b {
   z-index: 1;
   pointer-events: none;
   border: 3px solid var(--ink);
+}
+.team-pic {
+  display: block;
+  overflow: visible;
 }
