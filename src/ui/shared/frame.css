@@ -542,36 +542,6 @@
 .fr-recent li > .chip {
   min-width: 72px;
 }
-/* The Textures dialog: the text has the full card width, the buttons sit in their own row under it */
-.fr-recent.pk-list li {
-  flex-wrap: wrap;
-}
-.fr-recent.pk-list li > .fr-open-static {
-  flex: 1 1 100%;
-}
-.fr-recent.pk-list .pk-meta {
-  font-size: 13px;
-  font-style: italic;
-  color: var(--muted);
-  margin-top: 2px;
-}
-.fr-recent.pk-list .pk-actions {
-  flex: 1 1 100%;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 10px;
-}
-.fr-recent.pk-list .pk-actions > .fr-qnote {
-  margin-right: auto;
-}
-.fr-recent.pk-list .pk-actions > .chip {
-  min-width: 72px;
-  padding-left: 14px;
-  padding-right: 14px;
-  white-space: nowrap;
-}
 .fr-cards {
   display: grid;
   gap: 14px;
@@ -1518,4 +1488,134 @@
 }
 .box-pick.box-pick[aria-pressed='true'] {
   border-left-color: var(--box, var(--ink));
+}
+
+/* Textures dialog (decision 125): the built-in row, then a block per family: the family row, the Core Box
+   row under it and the expansion rows under that, each with a status mark (check or cross) and an eye. */
+.tx-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.tx-block {
+  margin-top: 14px;
+}
+.tx-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+}
+.tx-core {
+  padding-left: 30px;
+}
+.tx-sub .tx-line {
+  padding-left: 60px;
+}
+.tx-row {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 2px solid var(--ink);
+  background: var(--paper-3);
+  color: var(--ink);
+  font: 700 15px/1.2 'Bonum';
+  text-align: center;
+  cursor: pointer;
+}
+.tx-row.on {
+  background: var(--green);
+  border-color: var(--green);
+  color: var(--token-text);
+}
+.tx-row.tx-family {
+  letter-spacing: 0.08em;
+}
+.tx-mark,
+.tx-eye {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  color: var(--ink);
+}
+.tx-mark[data-status='ok'] {
+  color: var(--green);
+}
+.tx-mark[data-status='problem'] {
+  color: var(--ink);
+}
+.tx-mark:disabled {
+  cursor: default;
+}
+.tx-mark-gap,
+.tx-eye-gap {
+  flex: 0 0 44px;
+  width: 44px;
+}
+.tx-elbow {
+  flex: 0 0 18px;
+  height: 22px;
+  margin-top: -22px;
+  border-left: 2px solid var(--ink-2);
+  border-bottom: 2px solid var(--ink-2);
+}
+.tx-mark:focus-visible,
+.tx-eye:focus-visible,
+.tx-row:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.tx-reason {
+  margin: 0 0 6px 52px;
+  padding-left: 8px;
+  border-left: 3px solid var(--ink);
+  font-size: 13px;
+  color: var(--text);
+}
+
+/* The preview of a package: what it replaces, the built-in drawing on the left and the picture on the right. */
+.pp-head {
+  font: 700 13px 'Bonum';
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink);
+  margin: 14px 0 4px;
+}
+.pp-row {
+  display: grid;
+  grid-template-columns: 190px 1fr 28px 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--rock-line);
+}
+.pp-name {
+  font: 700 14px/1.2 'Bonum';
+  color: var(--ink);
+}
+.pp-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  padding: 6px;
+  background: var(--floor);
+  border: 1px solid var(--rock-line);
+}
+.pp-cell img,
+.pp-cell svg {
+  display: block;
+  max-width: 100%;
+}
+.pp-arrow {
+  text-align: center;
+  font-size: 20px;
+  color: var(--ink);
 }

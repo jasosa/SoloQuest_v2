@@ -1,16 +1,18 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { strToU8, zipSync } from 'fflate';
-import { expect, test, type Page } from '@playwright/test';
-import { dismissStart, openSettings } from './helpers';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { dismissStart, openAdjust, openSettings } from './helpers';
 
-// Texture pack families (decision 99). A core pack dresses every quest. An expansion pack is made for
-// one core pack and dresses only the quests of its box; the Frozen Horror pack ships with the app and
-// is made for the core pack "core-ah-2021", which the player imports. Nothing is used by itself.
+// Texture pack families, the dialog and the preview (decisions 99 and 125). A core package dresses every
+// quest. An expansion package is made for one core package of its family and dresses only the quests of
+// its box. The Frozen Horror package (fz-ah-2021) ships with the app and is made for core-ah-2021, which
+// the player imports. Nothing is used by itself.
 const FH0 = '/?quest=fh00-into-the-northlands&team=dwarf&seed=1&open=in,d1,look@9:9,d2,d3';
 const FH_TUNNEL = `${FH0},d4,d5,d6,d7`;
 const CORE_QUEST = '/?quest=1&team=dwarf&seed=1&open=d1';
 const FH = '[data-pack="fz-ah-2021"]';
+const FAMILY = '[data-family="core-ah-2021"]';
 
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
@@ -38,6 +40,14 @@ const OTHER_FAMILY_FH = packFile({
   extends: 'other-core',
   family: 'other-family',
 });
+/** Made for core-ah-2021, but of another family: a problem. */
+const WRONG_FAMILY = packFile({
+  id: 'fh-wrong',
+  name: 'Wrong family',
+  box: 'frozen-horror',
+  extends: 'core-ah-2021',
+  family: 'other-family',
+});
 
 async function openTextures(page: Page) {
   await page.goto('/');
@@ -45,24 +55,25 @@ async function openTextures(page: Page) {
   await page.getByRole('button', { name: /^Textures/ }).click();
   return page.getByRole('dialog', { name: 'Texture packs' });
 }
-const importFile = (dlg: ReturnType<Page['getByRole']>, f: ReturnType<typeof packFile>) =>
+type Pack = ReturnType<typeof packFile>;
+const importFiles = (dlg: Locator, f: Pack | Pack[]) =>
   dlg.getByLabel('Texture pack file').setInputFiles(f);
-const applyIt = (dlg: ReturnType<Page['getByRole']>, sel: string) =>
-  dlg.locator(sel).getByRole('button', { name: 'Use', exact: true }).click();
+const mark = (dlg: Locator, name: string) =>
+  dlg.getByRole('button', { name: new RegExp(`^${name}: `) });
 
-/** Import the core pack, use it, then use the Frozen Horror pack with it. */
+/** Import the core package, wait for the status marks, and use the family (core and Frozen Horror). */
 async function useBoth(page: Page) {
   const dlg = await openTextures(page);
-  await importFile(dlg, CORE);
-  await applyIt(dlg, '[data-pack="core-ah-2021"]');
-  await applyIt(dlg, FH);
+  await importFiles(dlg, CORE);
+  await expect(mark(dlg, 'Frozen Horror')).toHaveAttribute('data-status', 'ok');
+  await dlg.locator(FAMILY).getByRole('button', { name: 'AH-2021', exact: true }).click();
   await expect(dlg.getByTestId('applied')).toHaveText(
     'Core: Test core pack · Expansions: Frozen Horror',
   );
   return dlg;
 }
 
-test.describe('texture pack families (decision 99)', () => {
+test.describe('texture packs: families, dialog and preview (decisions 99 and 125)', () => {
   test('by default every quest, Frozen Horror included, uses the built-in drawn look', async ({
     page,
   }) => {
@@ -74,64 +85,142 @@ test.describe('texture pack families (decision 99)', () => {
     await page.screenshot({ path: 'test-results/fh-pack-off.png' });
   });
 
-  test('the dialog lists the Frozen Horror pack as an expansion pack that needs its core pack', async ({
+  test('the dialog shows only names and status: no captions, a red mark with its reason for the Frozen Horror package without its core', async ({
     page,
   }) => {
     const dlg = await openTextures(page);
-    const row = dlg.locator(FH);
-    await expect(row.getByText('Frozen Horror', { exact: true })).toBeVisible();
-    await expect(row).toContainText('Frozen Horror pack');
-    await expect(row).toContainText('Official');
-    await expect(row).toContainText('Included with the app');
-    await expect(row).toContainText(/\d(\.\d)? MB/);
-    await expect(row.getByText('In use')).toHaveCount(0);
-    await expect(row.getByRole('button', { name: 'Delete' })).toHaveCount(0);
-    // its core pack is not installed: it says so, and Use is disabled
-    await expect(dlg.getByTestId('needs-fz-ah-2021')).toHaveText(
-      'Needs the pack core-ah-2021. Import it first.',
+    // the built-in row is in use; the rows have no captions, size, author or origin
+    await expect(dlg.getByTestId('builtin')).toHaveAttribute('aria-pressed', 'true');
+    await expect(dlg.getByTestId('applied')).toHaveText('Built-in look: no pack in use.');
+    for (const old of [
+      'For frozen-horror',
+      'For the core game',
+      'Official',
+      'Fan-made',
+      'Included with the app',
+      'MB',
+    ])
+      await expect(dlg.getByTestId('pack-list')).not.toContainText(old);
+    // the family block of the shipped package: the family, its Core Box (missing) and Frozen Horror
+    const block = dlg.locator('[data-family="missing:core-ah-2021"]');
+    await expect(block.getByRole('button', { name: 'AH-2021', exact: true })).toBeVisible();
+    await expect(block.getByRole('button', { name: 'Core Box', exact: true })).toBeVisible();
+    await expect(dlg.locator(FH).locator('.tx-row')).toHaveText('Frozen Horror');
+    // red marks: the package and the family; the reason is plain words, the mark is a shape and has a name
+    await expect(mark(dlg, 'Frozen Horror')).toHaveAttribute('data-status', 'problem');
+    await expect(dlg.getByRole('button', { name: 'Frozen Horror: problem' })).toBeVisible();
+    await expect(dlg.getByRole('button', { name: 'AH-2021: problem' })).toBeVisible();
+    await expect(dlg.locator(FH).locator('.tx-mark svg path')).toHaveCount(1); // the cross
+    await dlg.getByRole('button', { name: 'Frozen Horror: problem' }).click();
+    await expect(dlg.getByTestId('reason-fz-ah-2021')).toHaveText(
+      'Needs the core pack core-ah-2021. Import it.',
     );
-    await expect(row.getByRole('button', { name: 'Use', exact: true })).toBeDisabled();
+    // tapping the row shows the reason too, and nothing is applied
+    await dlg.locator(FH).locator('.tx-row').click();
     await expect(dlg.getByTestId('applied')).toHaveText('Built-in look: no pack in use.');
     await page.screenshot({ path: 'test-results/fh-pack-dialog.png' });
   });
 
-  test('with the core pack installed but not in use, it says to apply the core pack first', async ({
+  test('importing the core package turns the marks green; the family is selected with one tap', async ({
     page,
   }) => {
     const dlg = await openTextures(page);
-    await importFile(dlg, CORE);
-    await expect(dlg.getByTestId('needs-fz-ah-2021')).toHaveText(
+    await importFiles(dlg, CORE);
+    const family = dlg.locator(FAMILY);
+    await expect(family.getByRole('button', { name: 'AH-2021: imported' })).toBeVisible();
+    await expect(family.getByRole('button', { name: 'Core Box: imported' })).toBeVisible();
+    await expect(family.getByRole('button', { name: 'Frozen Horror: imported' })).toBeVisible();
+    // the expansion package sits under its core package
+    await expect(family.locator('.tx-core + .tx-sub [data-pack="fz-ah-2021"]')).toBeVisible();
+    // nothing is selected until the player taps the family
+    await expect(dlg.getByTestId('builtin')).toHaveAttribute('aria-pressed', 'true');
+    await family.getByRole('button', { name: 'AH-2021', exact: true }).click();
+    await expect(dlg.getByTestId('applied')).toHaveText(
+      'Core: Test core pack · Expansions: Frozen Horror',
+    );
+    await expect(dlg.getByTestId('builtin')).toHaveAttribute('aria-pressed', 'false');
+    for (const name of ['AH-2021', 'Core Box', 'Frozen Horror'])
+      await expect(family.getByRole('button', { name, exact: true })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+    await page.screenshot({ path: 'test-results/fh-pack-family.png' });
+  });
+
+  test('an expansion package is optional inside the selected family, and refused outside it', async ({
+    page,
+  }) => {
+    const dlg = await openTextures(page);
+    await importFiles(dlg, CORE);
+    const family = dlg.locator(FAMILY);
+    const exp = family.getByRole('button', { name: 'Frozen Horror', exact: true });
+    await expect(mark(dlg, 'Frozen Horror')).toHaveAttribute('data-status', 'ok');
+    // the family is not selected: switching the expansion on is refused with the plain sentence
+    await exp.click();
+    await expect(dlg.getByRole('alert')).toHaveText(
       'Needs the pack Test core pack. Apply it first.',
     );
-    await expect(dlg.locator(FH).getByRole('button', { name: 'Use', exact: true })).toBeDisabled();
-    // the expansion pack is listed under its core pack
-    await expect(dlg.locator('[data-pack="core-ah-2021"] + [data-pack]')).toHaveAttribute(
-      'data-pack',
-      'fz-ah-2021',
-    );
-  });
-
-  test('a pack made for another core pack is refused: it needs that core pack', async ({
-    page,
-  }) => {
-    const dlg = await openTextures(page);
-    await importFile(dlg, CORE);
-    await importFile(dlg, OTHER_CORE);
-    await importFile(dlg, OTHER_FAMILY_FH);
-    await applyIt(dlg, '[data-pack="core-ah-2021"]');
-    const row = dlg.locator('[data-pack="fh-for-other"]');
-    await expect(dlg.getByTestId('needs-fh-for-other')).toHaveText(
-      'Needs the pack Other core pack. Apply it first.',
-    );
-    await expect(row.getByRole('button', { name: 'Use', exact: true })).toBeDisabled();
+    await expect(dlg.getByTestId('applied')).toHaveText('Built-in look: no pack in use.');
+    // select the family, switch the expansion off, then on again
+    await family.getByRole('button', { name: 'AH-2021', exact: true }).click();
+    await exp.click();
     await expect(dlg.getByTestId('applied')).toHaveText('Core: Test core pack');
+    await expect(exp).toHaveAttribute('aria-pressed', 'false');
+    await exp.click();
+    await expect(dlg.getByTestId('applied')).toHaveText(
+      'Core: Test core pack · Expansions: Frozen Horror',
+    );
   });
 
-  test('a pack file that is an expansion pack with no core pack is refused with a sentence', async ({
+  test('a package of another family is red with its reason, and the family is red with it', async ({
     page,
   }) => {
     const dlg = await openTextures(page);
-    await importFile(
+    await importFiles(dlg, [CORE, WRONG_FAMILY]);
+    await expect(dlg.getByRole('button', { name: 'Core Box: imported' })).toBeVisible();
+    const wrong = dlg.locator('[data-pack="fh-wrong"]');
+    await expect(wrong.locator('.tx-mark')).toHaveAttribute('data-status', 'problem');
+    await wrong.locator('.tx-mark').click();
+    await expect(dlg.getByTestId('reason-fh-wrong')).toHaveText(
+      'Made for the family other-family, but Test core pack is of another family.',
+    );
+    // one red package makes the family red; the family can still be used with its good packages
+    await expect(dlg.getByRole('button', { name: 'AH-2021: problem' })).toBeVisible();
+    await dlg.locator(FAMILY).getByRole('button', { name: 'AH-2021', exact: true }).click();
+    await expect(dlg.getByTestId('applied')).toHaveText(
+      'Core: Test core pack · Expansions: Frozen Horror',
+    );
+  });
+
+  test('two files are imported at once; a second family is a block of its own and is selected alone', async ({
+    page,
+  }) => {
+    const dlg = await openTextures(page);
+    await importFiles(dlg, [CORE, OTHER_CORE, OTHER_FAMILY_FH]);
+    await expect(dlg.getByRole('status').first()).toContainText(
+      'Added Test core pack, Other core pack',
+    );
+    await expect(dlg.locator('[data-family="other-core"]')).toBeVisible();
+    await expect(dlg.locator(FAMILY)).toBeVisible();
+    await dlg
+      .locator('[data-family="other-core"]')
+      .getByRole('button', { name: 'OTHER-FAMILY', exact: true })
+      .click();
+    await expect(dlg.getByTestId('applied')).toHaveText(
+      'Core: Other core pack · Expansions: Frozen Horror for the other core',
+    );
+    // selecting the first family replaces it: the expansion package of the other family stops
+    await dlg.locator(FAMILY).getByRole('button', { name: 'AH-2021', exact: true }).click();
+    await expect(dlg.getByTestId('applied')).toHaveText(
+      'Core: Test core pack · Expansions: Frozen Horror',
+    );
+  });
+
+  test('a pack file that is an expansion package with no core package is refused with a sentence', async ({
+    page,
+  }) => {
+    const dlg = await openTextures(page);
+    await importFiles(
       dlg,
       packFile({ id: 'lonely', name: 'Lonely', box: 'frozen-horror', family: 'ah-2021' }),
     );
@@ -139,16 +228,15 @@ test.describe('texture pack families (decision 99)', () => {
       'An expansion pack needs the core pack it is made for',
     );
     await expect(dlg.locator('[data-pack="lonely"]')).toHaveCount(0);
-    await importFile(dlg, packFile({ id: 'bossy', name: 'Bossy', extends: 'core-ah-2021' }));
+    await importFiles(dlg, packFile({ id: 'bossy', name: 'Bossy', extends: 'core-ah-2021' }));
     await expect(dlg.getByRole('alert')).toContainText('A core pack cannot extend another pack');
   });
 
-  test('the core pack and the Frozen Horror pack together: core pictures everywhere, Frozen Horror pictures in Frozen Horror quests only', async ({
+  test('the core package and the Frozen Horror package together: core pictures everywhere, Frozen Horror pictures in Frozen Horror quests only', async ({
     page,
   }) => {
     await useBoth(page);
     await page.screenshot({ path: 'test-results/fh-pack-both-dialog.png' });
-    // a Frozen Horror quest: the core floor and the Frozen Horror door and tiles
     await page.goto(FH0);
     await dismissStart(page);
     await expect(page.locator('[data-themed="floor"]').first()).toBeAttached();
@@ -163,7 +251,6 @@ test.describe('texture pack families (decision 99)', () => {
     ).toHaveCount(1);
     await page.waitForTimeout(800);
     await page.screenshot({ path: 'test-results/fh-pack-on.png' });
-    // a core quest: the core floor, and nothing of Frozen Horror
     await page.goto(CORE_QUEST);
     await expect(page.locator('#board')).toBeVisible();
     await expect(page.locator('[data-themed="floor"]').first()).toBeAttached();
@@ -181,26 +268,21 @@ test.describe('texture pack families (decision 99)', () => {
     await expect(page.locator('[data-tunnel="tun3:b"] image[data-themed="tunnel"]')).toHaveCount(1);
   });
 
-  test('stopping the core pack stops the Frozen Horror pack with it, and the drawn look is back', async ({
-    page,
-  }) => {
+  test('the Built-in row stops the whole family, and the drawn look is back', async ({ page }) => {
     const dlg = await useBoth(page);
-    await dlg
-      .locator('[data-pack="core-ah-2021"]')
-      .getByRole('button', { name: 'Stop using it' })
-      .click();
+    await dlg.getByTestId('builtin').click();
     await expect(dlg.getByRole('status')).toContainText('Frozen Horror');
     await expect(dlg.getByTestId('applied')).toHaveText('Built-in look: no pack in use.');
-    await expect(dlg.getByText('In use', { exact: true })).toHaveCount(1); // only the Classic row
+    await expect(dlg.getByTestId('builtin')).toHaveAttribute('aria-pressed', 'true');
     await page.goto(FH0);
     await dismissStart(page);
     await expect(page.locator('[data-edge-door="ironEntry"]')).toHaveCount(1);
     await expect(page.locator('[data-themed]')).toHaveCount(0);
   });
 
-  test('stopping only the Frozen Horror pack leaves the core pack', async ({ page }) => {
+  test('switching only the Frozen Horror package off leaves the core package', async ({ page }) => {
     const dlg = await useBoth(page);
-    await dlg.locator(FH).getByRole('button', { name: 'Stop using it' }).click();
+    await dlg.locator(FH).getByRole('button', { name: 'Frozen Horror', exact: true }).click();
     await expect(dlg.getByTestId('applied')).toHaveText('Core: Test core pack');
     await page.goto(FH0);
     await dismissStart(page);
@@ -208,7 +290,7 @@ test.describe('texture pack families (decision 99)', () => {
     await expect(page.locator('[data-themed="edge-door"]')).toHaveCount(0);
   });
 
-  test('both packs stay in use after a reload', async ({ page }) => {
+  test('both packages stay in use after a reload', async ({ page }) => {
     await useBoth(page);
     await page.goto(FH0);
     await dismissStart(page);
@@ -220,53 +302,82 @@ test.describe('texture pack families (decision 99)', () => {
     await expect(page.locator('[data-themed="floor"]').first()).toBeAttached();
   });
 
-  test('the Frozen Horror pack can be exported as a .sqtextures file with its core pack named', async ({
+  test('the preview of the Frozen Horror package shows what replaces what: every picture loads, the built-in drawing is on the left', async ({
     page,
   }) => {
     const dlg = await openTextures(page);
+    await dlg.getByTestId('preview-fz-ah-2021').click();
+    const prev = page.getByRole('dialog', { name: 'Preview: Frozen Horror' });
+    await expect(prev.getByTestId('pairs-summary')).toContainText('Replaces 32 built-in drawings');
+    // the elements that are not in the core game, with their sizes
+    for (const id of [
+      'tile.iceVault.0',
+      'tile.iceVault.1',
+      'tile.icyRiver.0',
+      'tile.icyRiver.1',
+      'tile.iceSlide.0',
+      'tile.slipperyIce.3',
+      'tunnel.3',
+      'edgeDoor.ironEntry',
+      'edgeDoor.woodenExit',
+      'enemy.iceGremlin',
+      'enemy.frozenHorror',
+      'block.single',
+    ])
+      await expect(prev.locator(`[data-pair="${id}"]`)).toBeVisible();
+    await expect(prev.locator('[data-pair="tile.iceVault.0"] .pp-name')).toHaveText(
+      'Ice Vault 2 x 3',
+    );
+    await expect(prev.locator('[data-pair="furniture.table"]')).toHaveCount(0); // a core element
+    // the built-in drawing on the left of every pair, and a picture on the right that really loads
+    await expect(prev.locator('[data-pair-builtin]')).toHaveCount(32);
+    const images = prev.locator('[data-pair-image]');
+    await expect(images).toHaveCount(32);
+    await expect
+      .poll(() =>
+        images.evaluateAll(
+          (els) => els.filter((e) => (e as HTMLImageElement).naturalWidth > 0).length,
+        ),
+      )
+      .toBe(32);
+    // what it leaves out keeps the built-in look
+    await expect(prev.getByTestId('pairs-kept')).toContainText('Ice tunnel 4');
+    // the shipped package cannot be deleted; its enemy, tile, door and tunnel pictures can be adjusted
+    await expect(prev.getByRole('button', { name: 'Delete' })).toHaveCount(0);
+    await expect(prev.getByRole('button', { name: 'Adjust pictures' })).toBeVisible();
+    await page.screenshot({ path: 'test-results/fh-pack-preview.png' });
+    // Export gives the file
     const download = page.waitForEvent('download');
-    await dlg.locator(FH).getByRole('button', { name: 'Export' }).click();
+    await prev.getByRole('button', { name: 'Export' }).click();
     const file = await download;
     expect(file.suggestedFilename()).toBe('fz-ah-2021.sqtextures');
     expect(statSync(await file.path()).size).toBeGreaterThan(1_000_000);
   });
 
-  test('pack cards: a short kicker, the name on one line, the details under it, buttons in their own row', async ({
+  test('the preview of a core package lists what it replaces and what keeps the built-in look, and it can be deleted', async ({
     page,
   }) => {
     const dlg = await openTextures(page);
-    await importFile(
-      dlg,
-      packFile({
-        id: 'core-ah-2021',
-        name: 'core-ah-2021',
-        family: 'ah-2021',
-        author: "The owner's own pictures, not for sharing",
-      }),
-    );
-    await applyIt(dlg, '[data-pack="core-ah-2021"]');
-    await applyIt(dlg, FH);
-    const core = dlg.locator('[data-pack="core-ah-2021"]');
-    await expect(core.locator('.fr-qnum')).toHaveText('Core pack');
-    await expect(core.locator('.pk-meta')).toContainText('Fan-made · Family ah-2021 · The owner');
-    await expect(dlg.locator(`${FH} .fr-qnum`)).toHaveText('Frozen Horror pack');
-    await expect(dlg.locator(`${FH} .pk-meta`)).toContainText('Included with the app');
-    // the name is on one line, and the buttons are under the text, not beside it
-    const title = await core.locator('.fr-qtitle').boundingBox();
-    const actions = await core.locator('.pk-actions').boundingBox();
-    expect(title!.height).toBeLessThan(30);
-    expect(actions!.y).toBeGreaterThanOrEqual(title!.y + title!.height);
-    await dlg.screenshot({ path: 'test-results/textures-dialog-cards.png' });
-    await page.setViewportSize({ width: 700, height: 834 });
-    await expect(core.locator('.fr-qtitle')).toBeVisible();
-    await dlg.screenshot({ path: 'test-results/textures-dialog-cards-narrow.png' });
+    await importFiles(dlg, CORE);
+    await dlg.getByTestId('preview-core-ah-2021').click();
+    const prev = page.getByRole('dialog', { name: 'Preview: Test core pack' });
+    await expect(prev.locator('[data-pair="floor"]')).toBeVisible();
+    await expect(prev.locator('[data-pair-builtin="floor"]')).toBeVisible();
+    await expect(
+      prev.locator('[data-pair="floor"] img').evaluate((e) => (e as HTMLImageElement).complete),
+    ).resolves.toBe(true);
+    await expect(prev.getByTestId('pairs-kept')).toContainText('The board');
+    await expect(prev.getByTestId('pairs-kept')).toContainText('Table 3 x 2');
+    await prev.getByRole('button', { name: 'Delete', exact: true }).click();
+    await prev.getByRole('button', { name: 'Really delete' }).click();
+    await expect(dlg.locator(FAMILY)).toHaveCount(0);
   });
 
   test('Preview of the Frozen Horror pack shows its own slots and lists only what is missing', async ({
     page,
   }) => {
     const dlg = await openTextures(page);
-    await dlg.getByTestId('preview-fz-ah-2021').click();
+    await openAdjust(page, dlg, 'fz-ah-2021');
     const prev = page.getByRole('dialog', { name: 'Preview: Frozen Horror' });
     const sample = prev.getByTestId('pack-sample');
     await expect(sample).toBeVisible();
@@ -295,7 +406,7 @@ test.describe('texture pack families (decision 99)', () => {
     page,
   }) => {
     const dlg = await openTextures(page);
-    await dlg.getByTestId('preview-fz-ah-2021').click();
+    await openAdjust(page, dlg, 'fz-ah-2021');
     const prev = page.getByRole('dialog', { name: 'Preview: Frozen Horror' });
     const sample = prev.getByTestId('pack-sample');
     const list = prev.getByLabel('Picture to adjust');
@@ -311,8 +422,8 @@ test.describe('texture pack families (decision 99)', () => {
 
   test('Preview check warns about small enemy, edge door and tunnel pictures', async ({ page }) => {
     const dlg = await openTextures(page);
-    await importFile(dlg, CORE);
-    await importFile(
+    await importFiles(dlg, CORE);
+    await importFiles(
       dlg,
       packFile({
         id: 'tiny-fh',
@@ -326,7 +437,7 @@ test.describe('texture pack families (decision 99)', () => {
         tile: { scepterRoom: { file: 'floor.png', cells: [4, 4] } },
       }),
     );
-    await dlg.getByTestId('preview-tiny-fh').click();
+    await openAdjust(page, dlg, 'tiny-fh');
     const prev = page.getByRole('dialog', { name: 'Preview: Tiny Frozen Horror' });
     const warnings = prev.locator('.pv-warnings li');
     await expect(warnings).toHaveCount(4);
@@ -491,27 +602,24 @@ test.describe('texture pack families (decision 99)', () => {
     await page.screenshot({ path: 'test-results/edge-door-rock.png' });
   });
 
-  // The owner's own core pack (git-ignored, never in the repo): a manual check against the real file,
+  // The owner's own core package (git-ignored, never in the repo): a manual check against the real file,
   // skipped where `reference/` is absent (CI).
   const REAL = [
     resolve('reference/texture-pack/core-ah-2021.sqtextures'),
     resolve('../../../reference/texture-pack/core-ah-2021.sqtextures'),
   ].find((f) => existsSync(f));
-  test('the owner core pack (core-ah-2021) and the Frozen Horror pack work together', async ({
+  test('the owner core package (core-ah-2021) and the Frozen Horror package work together', async ({
     page,
   }) => {
     test.skip(!REAL, 'reference/texture-pack/core-ah-2021.sqtextures is not here (git-ignored)'); // verify-ok: the owner's local core pack is git-ignored and absent in CI
     const dlg = await openTextures(page);
-    await importFile(dlg, {
+    await importFiles(dlg, {
       name: 'core-ah-2021.sqtextures',
       mimeType: 'application/zip',
       buffer: readFileSync(REAL!),
     });
-    await expect(dlg.getByTestId('needs-fz-ah-2021')).toHaveText(
-      'Needs the pack core-ah-2021. Apply it first.',
-    );
-    await applyIt(dlg, '[data-pack="core-ah-2021"]');
-    await applyIt(dlg, FH);
+    await expect(mark(dlg, 'Frozen Horror')).toHaveAttribute('data-status', 'ok');
+    await dlg.locator(FAMILY).getByRole('button', { name: 'AH-2021', exact: true }).click();
     await expect(dlg.getByTestId('applied')).toHaveText(
       'Core: core-ah-2021 · Expansions: Frozen Horror',
     );

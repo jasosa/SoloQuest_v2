@@ -60,6 +60,7 @@ test.describe('dialogs (M8: focus and Escape)', () => {
       buffer: zipped,
     });
     await dlg.getByTestId('preview-esc-pack').click();
+    await page.getByRole('button', { name: 'Adjust pictures' }).click();
     const prev = page.getByRole('dialog', { name: 'Preview: Esc pack' });
     await expect(prev).toBeVisible();
     // an adjustment is unsaved: Escape must not throw it away
@@ -69,6 +70,8 @@ test.describe('dialogs (M8: focus and Escape)', () => {
     await expect(prev).toBeVisible();
     // reset it: now Escape closes the preview and only the preview
     await prev.getByRole('button', { name: 'Reset this picture' }).click();
+    await page.keyboard.press('Escape');
+    await expect(prev.getByTestId('pairs')).toBeVisible(); // back to the preview
     await page.keyboard.press('Escape');
     await expect(prev).toHaveCount(0);
     await expect(dlg).toBeVisible();

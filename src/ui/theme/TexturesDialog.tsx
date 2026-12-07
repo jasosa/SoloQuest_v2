@@ -6,20 +6,28 @@ import {
   type PackSummary,
   type ThemeStore,
 } from '../../persist/themes';
+import { packs as questPacks } from '../packs';
 import { Dialog } from '../shared/Frame';
 import {
-  expansionProblem,
-  fits,
+  applyPack,
   normalizeSelection,
   refreshTheme,
   removePack,
   selectionLine,
   stopPack,
-  applyPack,
   type Change,
 } from './activate';
+import { PackPairs } from './PackPairs';
 import { PACK_EXTENSION, PACK_MAX_BYTES, readPack, writePack, type StoredPack } from './pack';
 import { PackPreview } from './PackPreview';
+import {
+  familyBlocks,
+  familyStatus,
+  packStatus,
+  type FamilyBlock,
+  type PackStatus,
+} from './status';
+import { adjustableSlots } from './tune';
 import { t } from '../../i18n/t';
 
 function download(name: string, bytes: Uint8Array): void {
@@ -33,25 +41,63 @@ function download(name: string, bytes: Uint8Array): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** A box id as a name: `frozen-horror` is "Frozen Horror". */
-const boxName = (id: string) =>
-  id
-    .split('-')
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(' ');
+/** A check or a cross: the shape says it, the colour only helps. */
+function Mark({ ok }: { ok: boolean | undefined }) {
+  if (ok === undefined) return <span className="tx-mark-gap" aria-hidden="true" />;
+  return (
+    <svg viewBox="0 0 24 24" width={26} height={26} aria-hidden="true" focusable="false">
+      {ok ? (
+        <path
+          d="M4 12.5 L9.5 18 L20 6"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={3.4}
+          strokeLinecap="square"
+        />
+      ) : (
+        <path
+          d="M5 5 L19 19 M19 5 L5 19"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={3.4}
+          strokeLinecap="square"
+        />
+      )}
+    </svg>
+  );
+}
 
-const size = (n: number) =>
-  n < 1024 * 1024
-    ? `${Math.max(1, Math.round(n / 1024))} KB`
-    : `${(n / (1024 * 1024)).toFixed(1)} MB`;
+function Eye() {
+  return (
+    <svg viewBox="0 0 28 20" width={28} height={20} aria-hidden="true" focusable="false">
+      <path
+        d="M2 10 C7 2 21 2 26 10 C21 18 7 18 2 10 Z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={2}
+      />
+      <circle cx={14} cy={10} r={4} fill="currentColor" />
+    </svg>
+  );
+}
 
-/** Choose the look of the board: the built-in one or an imported texture pack (decision 78). */
+/** The name a quest pack goes by, from the registry of quest packs ("Frozen Horror"). */
+const boxName = (box: string) =>
+  questPacks.packs.find((p) => p.manifest.id === box)?.manifest.name ?? box;
+
+/**
+ * Choose the look of the board (decisions 78, 99 and 125): the built-in one, or a family of texture
+ * packages, each with a status, a preview of what it replaces, and its optional expansion packages.
+ */
 export function TexturesDialog({ store, onClose }: { store: ThemeStore; onClose(): void }) {
   const [packs, setPacks] = useState<PackSummary[]>([]);
   const [selection, setSelection] = useState<ActiveSelection>(NO_SELECTION);
+  const [statuses, setStatuses] = useState<Record<string, PackStatus>>({});
   const [message, setMessage] = useState<{ text: string; bad: boolean } | null>(null);
-  const [deleting, setDeleting] = useState<string | null>(null);
+  /** The row whose problem is shown under it (a package id, or `family:key`). */
+  const [shown, setShown] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState<StoredPack | null>(null);
+  const [adjusting, setAdjusting] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
   const refresh = useCallback(async () => {
@@ -60,176 +106,182 @@ export function TexturesDialog({ store, onClose }: { store: ThemeStore; onClose(
     setSelection(normalizeSelection(await store.getSelection(), list));
   }, [store]);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the list is read from the device store
+    void refresh();
+  }, [refresh]);
+
+  // the status of every package: its pictures are all there and readable, its core package is right
+  useEffect(() => {
     let live = true;
     void (async () => {
-      const list = await store.list();
-      const current = normalizeSelection(await store.getSelection(), list);
-      if (!live) return;
-      setPacks(list);
-      setSelection(current);
+      const next: Record<string, PackStatus> = {};
+      for (const p of packs) next[p.id] = packStatus(p, await store.load(p.id), packs);
+      if (live) setStatuses(next);
     })();
     return () => {
       live = false;
     };
-  }, [store]);
+  }, [packs, store]);
 
   const inUse = (id: string) => selection.core === id || selection.expansions.includes(id);
+  const blocks = familyBlocks(packs);
 
   const report = (r: Change) => {
     if (r.message) setMessage({ text: r.message, bad: !r.ok });
     else setMessage(null);
   };
 
-  const use = async (id: string) => {
-    report(await applyPack(store, id));
-    setDeleting(null);
-    await refresh();
-  };
-  const stop = async (id: string) => {
-    report(await stopPack(store, id));
-    setDeleting(null);
+  const stopAll = async () => {
+    if (selection.core) report(await stopPack(store, selection.core));
+    else setMessage(null);
+    setShown(null);
     await refresh();
   };
 
-  const onFile = async (file: File | undefined) => {
-    if (!file) return;
-    if (file.size > PACK_MAX_BYTES + 1024 * 1024) {
-      setMessage({
-        text: t(
-          'theme.TexturesDialog.thisFileIsToo',
-          'This file is too big for a texture pack (about 10 MB at most).',
-        ),
-        bad: true,
-      });
+  /** Use a family: its core package and every expansion package that is fine. */
+  const selectFamily = async (b: FamilyBlock) => {
+    const core = b.core;
+    const st = core ? statuses[core.id] : undefined;
+    if (!core || (st && !st.ok)) {
+      setShown(`family:${b.key}`);
       return;
     }
-    const r = readPack(new Uint8Array(await file.arrayBuffer()));
-    if (!r.ok) {
-      setMessage({ text: r.message, bad: true });
-      return;
+    setShown(null);
+    let result = await applyPack(store, core.id);
+    for (const e of b.expansions) {
+      // a package just imported may not be checked yet: check it now
+      const es = statuses[e.id] ?? packStatus(e, await store.load(e.id), packs);
+      if (result.ok && es.ok) {
+        const r = await applyPack(store, e.id);
+        if (!r.ok) result = r;
+      }
     }
-    const replaced = packs.some((p) => p.id === r.pack.manifest.id);
-    try {
-      await store.save(r.pack);
-    } catch (e) {
-      setMessage({
-        text: isQuotaError(e)
-          ? t(
-              'theme.TexturesDialog.noSpaceForPack',
-              'This device has no space left for this pack. Delete a pack or free space, then import it again.',
-            )
-          : t(
-              'theme.TexturesDialog.theTexturePackCould',
-              'The texture pack could not be stored on this device.',
-            ),
-        bad: true,
-      });
-      return;
-    }
-    // a replaced pack that is in use is loaded again, so the board shows the new pictures
-    if (replaced && inUse(r.pack.manifest.id)) await refreshTheme(store);
-    setMessage({
-      text: `${replaced ? 'Updated' : 'Added'} ${r.pack.manifest.name}.`,
-      bad: false,
-    });
+    report(result);
     await refresh();
   };
 
-  // The list by family: each core pack, then the expansion packs made for it; expansion packs whose core
-  // pack is not installed come last.
-  const cores = packs.filter((p) => !p.box);
-  const families: { pack: PackSummary; sub: boolean }[] = [];
-  for (const c of cores) {
-    families.push({ pack: c, sub: false });
-    for (const e of packs.filter((p) => p.box && fits(p, c))) families.push({ pack: e, sub: true });
-  }
-  for (const e of packs.filter((p) => p.box && !cores.some((c) => fits(p, c))))
-    families.push({ pack: e, sub: true });
-
-  const packRow = (p: PackSummary, sub: boolean) => {
-    // an expansion pack can be used only while the core pack it is made for is in use
-    const needs = p.box ? expansionProblem(p, selection.core, packs) : null;
-    return (
-      <li key={p.id} data-pack={p.id} className={sub ? 'sub' : undefined}>
-        <div className="fr-open-static">
-          <span className="fr-qnum">
-            {p.box
-              ? t('theme.TexturesDialog.boxPack', '{box} pack', { box: boxName(p.box) })
-              : t('theme.TexturesDialog.forTheCoreGame', 'Core pack')}
-          </span>
-          <span className="fr-qtitle">{p.name}</span>
-          <span className="pk-meta">
-            {[
-              p.origin === 'official'
-                ? t('theme.TexturesDialog.official', 'Official')
-                : t('theme.TexturesDialog.fanMade', 'Fan-made'),
-              p.family
-                ? t('theme.TexturesDialog.family', 'Family {family}', { family: p.family })
-                : '',
-              p.author ?? '',
-              size(p.bytes),
-              p.included
-                ? t('theme.TexturesDialog.includedWithTheApp', 'Included with the app')
-                : '',
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </span>
-          {needs && !inUse(p.id) && (
-            <span className="fr-qnote" data-testid={`needs-${p.id}`}>
-              {needs}
-            </span>
-          )}
-        </div>
-        <div className="pk-actions">
-          {inUse(p.id) ? (
-            <>
-              <span className="fr-qnote">{t('theme.TexturesDialog.inUse', 'In use')}</span>
-              <button className="chip" onClick={() => void stop(p.id)}>
-                {t('theme.TexturesDialog.stopUsingIt', 'Stop using it')}
-              </button>
-            </>
-          ) : (
-            <button className="chip" disabled={needs !== null} onClick={() => void use(p.id)}>
-              {t('theme.TexturesDialog.use', 'Use')}
-            </button>
-          )}
-          <button
-            className="chip"
-            data-testid={`preview-${p.id}`}
-            onClick={async () => setPreviewing((await store.load(p.id)) ?? null)}
-          >
-            {t('theme.TexturesDialog.preview', 'Preview')}
-          </button>
-          <button
-            className="chip"
-            onClick={async () => {
-              const pack = await store.load(p.id);
-              if (pack) download(`${p.id}${PACK_EXTENSION}`, writePack(pack));
-            }}
-          >
-            {t('theme.TexturesDialog.export', 'Export')}
-          </button>
-          {p.included ? null : deleting === p.id ? (
-            <button
-              className="chip main"
-              onClick={async () => {
-                report(await removePack(store, p.id));
-                setDeleting(null);
-                await refresh();
-              }}
-            >
-              {t('theme.TexturesDialog.reallyDelete', 'Really delete')}
-            </button>
-          ) : (
-            <button className="chip" onClick={() => setDeleting(p.id)}>
-              {t('theme.TexturesDialog.delete', 'Delete')}
-            </button>
-          )}
-        </div>
-      </li>
-    );
+  /** An expansion package in the family in use is switched on or off. */
+  const toggleExpansion = async (e: PackSummary) => {
+    const st = statuses[e.id];
+    if (st && !st.ok) {
+      setShown(e.id);
+      return;
+    }
+    setShown(null);
+    report(inUse(e.id) ? await stopPack(store, e.id) : await applyPack(store, e.id));
+    await refresh();
   };
+
+  const onFiles = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    const added: string[] = [];
+    const failed: string[] = [];
+    let reload = false;
+    for (const file of Array.from(files)) {
+      if (file.size > PACK_MAX_BYTES + 1024 * 1024) {
+        failed.push(
+          t(
+            'theme.TexturesDialog.thisFileIsToo',
+            'This file is too big for a texture pack (about 10 MB at most).',
+          ),
+        );
+        continue;
+      }
+      const r = readPack(new Uint8Array(await file.arrayBuffer()));
+      if (!r.ok) {
+        failed.push(r.message);
+        continue;
+      }
+      try {
+        await store.save(r.pack);
+      } catch (e) {
+        failed.push(
+          isQuotaError(e)
+            ? t(
+                'theme.TexturesDialog.noSpaceForPack',
+                'This device has no space left for this pack. Delete a pack or free space, then import it again.',
+              )
+            : t(
+                'theme.TexturesDialog.theTexturePackCould',
+                'The texture pack could not be stored on this device.',
+              ),
+        );
+        continue;
+      }
+      // a replaced pack that is in use is loaded again, so the board shows the new pictures
+      if (inUse(r.pack.manifest.id)) reload = true;
+      added.push(r.pack.manifest.name);
+    }
+    if (reload) await refreshTheme(store);
+    const parts = [
+      added.length
+        ? t('theme.TexturesDialog.added', 'Added {names}.', { names: added.join(', ') })
+        : '',
+      ...failed,
+    ].filter(Boolean);
+    setMessage({ text: parts.join(' '), bad: failed.length > 0 });
+    await refresh();
+  };
+
+  const open = async (id: string) => {
+    setAdjusting(false);
+    setPreviewing((await store.load(id)) ?? null);
+  };
+
+  /** The reason a row with a problem gives. */
+  const reasonOf = (key: string): string | undefined => {
+    if (key.startsWith('family:')) {
+      const b = blocks.find((x) => `family:${x.key}` === key);
+      if (!b) return undefined;
+      if (!b.core)
+        return t('theme.TexturesDialog.needsCore', 'Needs the core pack {id}. Import it.', {
+          id: b.coreId,
+        });
+      const bad = [b.core, ...b.expansions].find((p) => statuses[p.id] && !statuses[p.id]?.ok);
+      return bad ? `${bad.name}: ${statuses[bad.id]?.reason ?? ''}` : undefined;
+    }
+    return statuses[key]?.reason;
+  };
+
+  const markButton = (key: string, label: string, ok: boolean | undefined) => (
+    <button
+      type="button"
+      className="tx-mark"
+      data-status={ok === undefined ? 'checking' : ok ? 'ok' : 'problem'}
+      aria-label={
+        ok === undefined
+          ? t('theme.TexturesDialog.checking', '{name}: checking', { name: label })
+          : ok
+            ? t('theme.TexturesDialog.imported', '{name}: imported', { name: label })
+            : t('theme.TexturesDialog.problem', '{name}: problem', { name: label })
+      }
+      disabled={ok === undefined}
+      onClick={() => setShown((s) => (ok === false && s !== key ? key : null))}
+    >
+      <Mark ok={ok} />
+    </button>
+  );
+
+  const reasonLine = (key: string) =>
+    shown === key && reasonOf(key) ? (
+      <p className="tx-reason" role="status" data-testid={`reason-${key}`}>
+        {reasonOf(key)}
+      </p>
+    ) : null;
+
+  const eye = (p: PackSummary) => (
+    <button
+      type="button"
+      className="tx-eye"
+      data-testid={`preview-${p.id}`}
+      aria-label={t('theme.TexturesDialog.previewOf', 'Preview {name}', { name: p.name })}
+      onClick={() => void open(p.id)}
+    >
+      <Eye />
+    </button>
+  );
+
+  const adjustable = previewing && adjustableSlots(previewing.manifest).length > 0;
 
   return (
     <>
@@ -239,7 +291,7 @@ export function TexturesDialog({ store, onClose }: { store: ThemeStore; onClose(
         foot={
           <>
             <button className="btn alt" onClick={() => input.current?.click()}>
-              {t('theme.TexturesDialog.importAPack', 'Import a pack')}
+              {t('theme.TexturesDialog.import', 'Import')}
             </button>
             <button className="btn" onClick={onClose}>
               {t('theme.TexturesDialog.close', 'Close')}
@@ -257,10 +309,11 @@ export function TexturesDialog({ store, onClose }: { store: ThemeStore; onClose(
           ref={input}
           type="file"
           hidden
+          multiple
           accept={`${PACK_EXTENSION},application/zip`}
           aria-label={t('theme.TexturesDialog.texturePackFile', 'Texture pack file')}
           onChange={(e) => {
-            void onFile(e.target.files?.[0]);
+            void onFiles(e.target.files);
             e.target.value = '';
           }}
         />
@@ -273,23 +326,79 @@ export function TexturesDialog({ store, onClose }: { store: ThemeStore; onClose(
           {selectionLine(selection, packs) ??
             t('theme.TexturesDialog.builtInLook', 'Built-in look: no pack in use.')}
         </p>
-        <ul className="fr-recent pk-list" data-testid="pack-list">
+        <ul className="tx-list" data-testid="pack-list">
           <li>
-            <div className="fr-open-static">
-              <span className="fr-qnum">{t('theme.TexturesDialog.builtIn', 'Built in')}</span>
-              <span className="fr-qtitle">{t('theme.TexturesDialog.classic', 'Classic')}</span>
-            </div>
-            <div className="pk-actions">
-              {selection.core === null ? (
-                <span className="fr-qnote">{t('theme.TexturesDialog.inUse', 'In use')}</span>
-              ) : (
-                <button className="chip" onClick={() => void stop(selection.core ?? '')}>
-                  {t('theme.TexturesDialog.useClassic', 'Use Classic')}
-                </button>
-              )}
+            <div className="tx-line">
+              <span className="tx-mark-gap" aria-hidden="true" />
+              <button
+                type="button"
+                className={'tx-row' + (selection.core === null ? ' on' : '')}
+                data-testid="builtin"
+                aria-pressed={selection.core === null}
+                onClick={() => void stopAll()}
+              >
+                {t('theme.TexturesDialog.builtIn', 'Built-in')}
+              </button>
             </div>
           </li>
-          {families.map(({ pack, sub }) => packRow(pack, sub))}
+          {blocks.map((b) => {
+            const fam = familyStatus(b, statuses);
+            const selected = b.core !== undefined && selection.core === b.core.id;
+            const core = b.core;
+            const coreStatus = core ? statuses[core.id] : { ok: false };
+            return (
+              <li key={b.key} className="tx-block" data-family={b.key}>
+                <div className="tx-line">
+                  {markButton(`family:${b.key}`, b.label, fam?.ok)}
+                  <button
+                    type="button"
+                    className={'tx-row tx-family' + (selected ? ' on' : '')}
+                    aria-pressed={selected}
+                    onClick={() => void selectFamily(b)}
+                  >
+                    {b.label}
+                  </button>
+                </div>
+                {reasonLine(`family:${b.key}`)}
+                <div className="tx-line tx-core" data-pack={core?.id}>
+                  <span className="tx-elbow" aria-hidden="true" />
+                  {markButton(
+                    core?.id ?? `core:${b.key}`,
+                    t('theme.TexturesDialog.coreBox', 'Core Box'),
+                    coreStatus?.ok,
+                  )}
+                  <button
+                    type="button"
+                    className={'tx-row' + (selected ? ' on' : '')}
+                    aria-pressed={selected}
+                    onClick={() => void selectFamily(b)}
+                  >
+                    {t('theme.TexturesDialog.coreBox', 'Core Box')}
+                  </button>
+                  {core ? eye(core) : <span className="tx-eye-gap" aria-hidden="true" />}
+                </div>
+                {core && reasonLine(core.id)}
+                {b.expansions.map((e) => (
+                  <div key={e.id} className="tx-sub">
+                    <div className="tx-line tx-exp" data-pack={e.id}>
+                      <span className="tx-elbow" aria-hidden="true" />
+                      {markButton(e.id, boxName(e.box ?? e.name), statuses[e.id]?.ok)}
+                      <button
+                        type="button"
+                        className={'tx-row' + (inUse(e.id) ? ' on' : '')}
+                        aria-pressed={inUse(e.id)}
+                        onClick={() => void toggleExpansion(e)}
+                      >
+                        {boxName(e.box ?? e.name)}
+                      </button>
+                      {eye(e)}
+                    </div>
+                    {reasonLine(e.id)}
+                  </div>
+                ))}
+              </li>
+            );
+          })}
         </ul>
         {packs.length === 0 && (
           <p className="fr-help">
@@ -301,10 +410,29 @@ export function TexturesDialog({ store, onClose }: { store: ThemeStore; onClose(
           </p>
         )}
       </Dialog>
-      {previewing && (
-        <PackPreview
+      {previewing && !adjusting && (
+        <PackPairs
           pack={previewing}
           onClose={() => setPreviewing(null)}
+          onAdjust={adjustable ? () => setAdjusting(true) : undefined}
+          onExport={() =>
+            download(`${previewing.manifest.id}${PACK_EXTENSION}`, writePack(previewing))
+          }
+          onDelete={
+            packs.find((p) => p.id === previewing.manifest.id)?.included
+              ? undefined
+              : async () => {
+                  report(await removePack(store, previewing.manifest.id));
+                  setPreviewing(null);
+                  await refresh();
+                }
+          }
+        />
+      )}
+      {previewing && adjusting && (
+        <PackPreview
+          pack={previewing}
+          onClose={() => setAdjusting(false)}
           onSave={async (manifest) => {
             const next: StoredPack = { ...previewing, manifest };
             try {

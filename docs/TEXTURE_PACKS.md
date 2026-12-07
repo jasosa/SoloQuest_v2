@@ -237,9 +237,17 @@ the pictures. When the device has no space left, Import and Save say so ("This d
 the pack is not stored; delete a pack and import it again. The app asks the browser to keep its data when space
 runs low. The pack in use is turned into object URLs, which are freed when the packs in use change.
 
-## Checking a pack: Preview
+## The Textures dialog and the preview (decision 125)
 
-In **Textures**, the **Preview** button of a pack opens a sample board that shows every slot with the same drawing
+In **Textures** the list is the built-in look first, then one block per family: the family id in capitals ("AH-2021"; a core pack with no `family` shows its name), under it the **Core Box** (the core package) and under that the expansion packages, named after their quest pack ("Frozen Horror"). Rows show only names. Tapping a family row selects it: its core package and every expansion package that is fine are used. Inside the selected family an expansion row switches that package on or off; outside it, it is refused ("Needs the pack {name}. Apply it first."). The built-in row stops everything. Nothing is used by itself (decision 98).
+
+Each row has a **status mark** on its left: a check when the package imported fine (all its pictures are there and are real pictures, and for an expansion package its core pack is installed and of its family), a cross when not. Tap the mark or the row to read the reason ("Needs the core pack core-ah-2021. Import it.", "The picture b.png is missing.", "Made for the family X, but Y is of another family."). A family mark is a cross if any package of the family is. **Import** takes one or several files at once, so core and expansion files can be imported together.
+
+The **eye** on a package opens its **preview**: for every element the package replaces, the built-in drawing on the left and the picture of the package on the right, at the same size, with the element's name and size ("Ice Vault 3 x 2"). A core package lists everything it replaces (board, floor, walls, doors with the false door, blocks, traps, monsters, furniture and the team pictures); an expansion package lists the elements that are not in the core game (tiles in each size, tunnels, edge doors, its enemies, its block). A compact line lists what it leaves out ("Keeps the built-in look: ..."). The preview's foot has **Export**, **Delete** (asks twice; the shipped package has none) and **Adjust pictures**, which opens the sample board described next. A test fails when a slot of the manifest has no pair.
+
+## Checking a pack: the sample board
+
+In the preview, **Adjust pictures** opens a sample board that shows every slot with the same drawing
 code the game uses: the board picture, each furniture type (and a bookcase standing the other way, to see a
 picture turn), the stairs, the four core heroes and any other team picture the pack has, the monsters, a single and a double block (and a double block standing), every trap,
 and the doors on a wall line: closed, open, secret and false, then closed and secret in a vertical wall. A test

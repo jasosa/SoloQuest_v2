@@ -1,6 +1,6 @@
 import { strToU8, zipSync } from 'fflate';
 import { expect, test } from '@playwright/test';
-import { newGame, openQuest, openSettings } from './helpers';
+import { newGame, openAdjust, openQuest, openSettings } from './helpers';
 
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
@@ -33,19 +33,26 @@ test.describe('texture packs (decision 78)', () => {
     await openSettings(page);
     await page.getByTestId('textures-link').click();
     const dlg = page.getByRole('dialog', { name: 'Texture packs' });
-    await expect(dlg.getByTestId('pack-list')).toContainText('Classic');
-    await expect(dlg).toContainText('In use');
+    await expect(dlg.getByTestId('builtin')).toHaveAttribute('aria-pressed', 'true');
+    await expect(dlg.getByTestId('applied')).toHaveText('Built-in look: no pack in use.');
 
     await dlg
       .getByLabel('Texture pack file')
       .setInputFiles(file('a.sqtextures', pack('mine', 'My stones')));
-    await expect(dlg.locator('[data-pack="mine"]')).toContainText('My stones');
-    await expect(dlg.locator('[data-pack="mine"]')).toContainText('Fan-made');
-    await dlg
-      .locator('[data-pack="mine"]')
-      .getByRole('button', { name: 'Use', exact: true })
-      .click();
-    await expect(dlg.locator('[data-pack="mine"]')).toContainText('In use');
+    // a family block: the family row (no family id: the pack name), its Core Box row, status and eye
+    const block = dlg.locator('[data-family="mine"]');
+    await expect(block.getByRole('button', { name: 'MY STONES', exact: true })).toBeVisible();
+    await expect(block.locator('[data-pack="mine"] .tx-row')).toHaveText('Core Box');
+    await expect(block.getByRole('button', { name: 'MY STONES: imported' })).toBeVisible();
+    // none of the old captions
+    for (const old of ['Fan-made', 'Official', 'For the core game', 'Included with the app'])
+      await expect(dlg).not.toContainText(old);
+    await block.getByRole('button', { name: 'MY STONES', exact: true }).click();
+    await expect(block.locator('[data-pack="mine"] .tx-row')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(dlg.getByTestId('builtin')).toHaveAttribute('aria-pressed', 'false');
     await dlg.getByRole('button', { name: 'Close', exact: true }).click();
 
     // play a quest: the floor uses the pack's picture
@@ -76,13 +83,17 @@ test.describe('texture packs (decision 78)', () => {
     await dlg
       .getByLabel('Texture pack file')
       .setInputFiles(file('a.sqtextures', pack('mine', 'My stones')));
-    const row = dlg.locator('[data-pack="mine"]');
-    await row.getByRole('button', { name: 'Use', exact: true }).click();
-    await row.getByRole('button', { name: 'Delete', exact: true }).click();
-    await expect(row).toBeVisible(); // not deleted yet
-    await row.getByRole('button', { name: 'Really delete' }).click();
+    await dlg.getByRole('button', { name: 'MY STONES', exact: true }).click();
+    await expect(dlg.getByTestId('applied')).toHaveText('Core: My stones');
+    // Delete is in the preview and asks twice
+    await dlg.getByTestId('preview-mine').click();
+    const prev = page.getByRole('dialog', { name: 'Preview: My stones' });
+    await prev.getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(prev).toBeVisible(); // not deleted yet
+    await prev.getByRole('button', { name: 'Really delete' }).click();
+    await expect(prev).toHaveCount(0);
     await expect(dlg.locator('[data-pack]:not([data-pack="fz-ah-2021"])')).toHaveCount(0);
-    await expect(dlg.getByTestId('pack-list')).toContainText('In use');
+    await expect(dlg.getByTestId('builtin')).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('the dialog buttons are at least 44 px tall', async ({ page }) => {
@@ -93,10 +104,17 @@ test.describe('texture packs (decision 78)', () => {
     await dlg
       .getByLabel('Texture pack file')
       .setInputFiles(file('a.sqtextures', pack('mine', 'My stones')));
-    for (const name of ['Use', 'Export', 'Delete', 'Import a pack', 'Close']) {
-      const b = dlg.getByRole('button', { name, exact: true }).first();
-      expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    }
+    const targets = [
+      dlg.getByTestId('builtin'),
+      dlg.locator('.tx-family').first(),
+      dlg.locator('.tx-mark').first(),
+      dlg.locator('.tx-eye').first(),
+      dlg.getByRole('button', { name: 'Import', exact: true }),
+      dlg.getByRole('button', { name: 'Close', exact: true }),
+    ];
+    for (const b of targets) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    for (const b of [dlg.locator('.tx-mark').first(), dlg.locator('.tx-eye').first()])
+      expect((await b.boundingBox())!.width).toBeGreaterThanOrEqual(44);
   });
 
   test('the settings page says which texture pack is in use', async ({ page }) => {
@@ -109,15 +127,12 @@ test.describe('texture packs (decision 78)', () => {
     await dlg
       .getByLabel('Texture pack file')
       .setInputFiles(file('a.sqtextures', pack('mine', 'My stones')));
-    await dlg
-      .locator('[data-pack="mine"]')
-      .getByRole('button', { name: 'Use', exact: true })
-      .click();
+    await dlg.getByRole('button', { name: 'MY STONES', exact: true }).click();
     await dlg.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(link.locator('.mb-cap')).toHaveText('Core: My stones');
-    // back to Classic: the name goes away
+    // back to the built-in look: the name goes away
     await link.click();
-    await dlg.getByRole('button', { name: 'Use Classic' }).click();
+    await dlg.getByTestId('builtin').click();
     await dlg.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(link.locator('.mb-cap')).toHaveText('Built-in look');
   });
@@ -143,7 +158,7 @@ test.describe('texture packs (decision 78)', () => {
     await page.getByTestId('textures-link').click();
     const dlg = page.getByRole('dialog', { name: 'Texture packs' });
     await dlg.getByLabel('Texture pack file').setInputFiles(file('tiny.sqtextures', tiny));
-    await dlg.getByTestId('preview-tiny').click();
+    await openAdjust(page, dlg, 'tiny');
     const prev = page.getByRole('dialog', { name: 'Preview: Tiny pack' });
     await expect(prev.getByTestId('pack-sample')).toBeVisible();
     // the orc picture is 1 x 1 px but shown about 32 px wide: it is reported
@@ -157,6 +172,9 @@ test.describe('texture packs (decision 78)', () => {
     // the false door is in the sample with its built-in cross, and listed as empty
     await expect(prev.locator('[data-slot="door.falseDoor"] path')).toHaveCount(1);
     await expect(prev.getByTestId('pack-missing')).toContainText('door falseDoor');
+    // closing the sheet goes back to the preview of what the package replaces, which closes too
+    await prev.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(prev.getByTestId('pairs')).toBeVisible();
     await prev.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(prev).toHaveCount(0);
     await expect(dlg).toBeVisible();
@@ -183,7 +201,7 @@ test.describe('texture packs (decision 78)', () => {
     await page.getByTestId('textures-link').click();
     const dlg = page.getByRole('dialog', { name: 'Texture packs' });
     await dlg.getByLabel('Texture pack file').setInputFiles(file('fd.sqtextures', zip));
-    await dlg.getByTestId('preview-false-door').click();
+    await openAdjust(page, dlg, 'false-door');
     const prev = page.getByRole('dialog', { name: 'Preview: False door pack' });
     const door = prev.locator('[data-slot="door.falseDoor"]');
     await expect(door.locator('image')).toHaveCount(1);
@@ -214,7 +232,7 @@ test.describe('texture packs (decision 78)', () => {
     await page.getByTestId('textures-link').click();
     const dlg = page.getByRole('dialog', { name: 'Texture packs' });
     await dlg.getByLabel('Texture pack file').setInputFiles(file('tune.sqtextures', zipped));
-    await dlg.getByTestId('preview-tune-me').click();
+    await openAdjust(page, dlg, 'tune-me');
     const prev = page.getByRole('dialog', { name: 'Preview: Tune me' });
     const orc = prev.locator('[data-slot="monster.orc"] image');
     await expect(orc).toHaveAttribute('width', '32');
@@ -276,7 +294,7 @@ test.describe('texture packs (decision 78)', () => {
 
     // close and open again: the change was kept
     await prev.getByRole('button', { name: 'Close', exact: true }).click();
-    await dlg.getByTestId('preview-tune-me').click();
+    await page.getByRole('button', { name: 'Adjust pictures' }).click(); // the sheet again, from the preview
     const again = page.getByRole('dialog', { name: 'Preview: Tune me' });
     await again.locator('[data-slot="monster.orc"]').click();
     await expect(again.getByTestId('pack-adjust')).toContainText('125%');

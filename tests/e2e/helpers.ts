@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 /** Every quest opens with a "Start" message sheet (decision 67). Close it, as a player would. */
 export async function dismissStart(page: Page): Promise<void> {
@@ -99,4 +99,10 @@ export async function approveOpenQuest(page: Page): Promise<void> {
   await page.getByRole('tab', { name: 'Quest', exact: true }).click();
   await page.getByTestId('approve').click();
   await page.getByTestId('withdraw').waitFor();
+}
+
+/** In the Textures dialog: the preview (eye) of a package, then its "Adjust pictures" sheet (packages with pictures to adjust). */
+export async function openAdjust(page: Page, dlg: Locator, id: string): Promise<void> {
+  await dlg.getByTestId(`preview-${id}`).click();
+  await page.getByRole('button', { name: 'Adjust pictures' }).click();
 }
