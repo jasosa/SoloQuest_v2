@@ -194,7 +194,7 @@ export interface StoredPack {
 
 export type PackResult = { ok: true; pack: StoredPack } | { ok: false; message: string };
 
-function mimeOf(name: string, b: Uint8Array): string | undefined {
+export function mimeOf(name: string, b: Uint8Array): string | undefined {
   const ext = name.toLowerCase().split('.').pop();
   const png = b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47;
   const jpeg = b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;

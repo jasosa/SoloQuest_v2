@@ -140,7 +140,9 @@ test.describe('accessibility (axe, WCAG 2.1 A and AA)', () => {
       .setInputFiles({ name: 'a.sqtextures', mimeType: 'application/zip', buffer: zipped });
     expect(await violations(page)).toEqual([]); // the dialog with a pack in the list
     await dlg.getByTestId('preview-axe-pack').click();
-    expect(await violations(page)).toEqual([]); // the preview
+    expect(await violations(page)).toEqual([]); // the preview of what the package replaces
+    await page.getByRole('button', { name: 'Adjust pictures' }).click();
+    expect(await violations(page)).toEqual([]); // the sample board
     const prev = page.getByRole('dialog', { name: 'Preview: Axe pack' });
     await prev.locator('[data-slot="monster.orc"]').click();
     expect(await violations(page)).toEqual([]); // with the knobs
