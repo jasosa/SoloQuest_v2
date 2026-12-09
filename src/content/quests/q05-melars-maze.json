@@ -520,6 +520,11 @@
         {
           "type": "addSecretDoor",
           "door": "s1"
+        },
+        {
+          "type": "setFlag",
+          "flag": "throneSlid",
+          "value": true
         }
       ],
       "consumesTreasure": true
@@ -530,6 +535,12 @@
         "type": "secretDoorSearch",
         "area": "R07"
       },
+      "when": [
+        {
+          "flag": "throneSlid",
+          "is": false
+        }
+      ],
       "effects": [
         {
           "type": "showText",
@@ -544,6 +555,12 @@
         "type": "secretDoorSearch",
         "area": "R08"
       },
+      "when": [
+        {
+          "flag": "throneSlid",
+          "is": false
+        }
+      ],
       "effects": [
         {
           "type": "showText",

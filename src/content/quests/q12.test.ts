@@ -92,11 +92,11 @@ describe('quest 12: data', () => {
     expect(quest.wandering).toEqual({ monster: 'skeleton' });
   });
 
-  it('has 2 mummies, 5 zombies, 5 skeletons, 1 dread warrior and the Witch Lord', () => {
+  it('has 2 mummies, 5 zombies, 5 skeletons, 1 gargoyle and the Witch Lord', () => {
     expect(count('mummy')).toBe(2);
     expect(count('zombie')).toBe(5);
     expect(count('skeleton')).toBe(5);
-    expect(count('dreadWarrior')).toBe(1);
+    expect(count('gargoyle')).toBe(1);
     expect(count('dreadSorcerer')).toBe(1);
     expect(quest.monsters).toHaveLength(14);
   });
@@ -357,15 +357,15 @@ describe('quest 12: letter E, the Wizard staff', () => {
   });
 });
 
-describe('quest 12: rock and the dread warrior', () => {
+describe('quest 12: rock and the gargoyle', () => {
   it('never reveals rock rooms', () => {
     const s = run(...toCenter());
     for (const r of quest.rock.rooms) expect(s.revealedRooms.has(r)).toBe(false);
     for (const k of s.seenCells) expect(level.rock.has(k)).toBe(false);
   });
 
-  it('the dread warrior stands in the corridor at (12,15)', () => {
-    expect(monster('m13')).toMatchObject({ type: 'dreadWarrior', cell: [12, 15] });
+  it('the gargoyle stands in the corridor at (12,15)', () => {
+    expect(monster('m13')).toMatchObject({ type: 'gargoyle', cell: [12, 15] });
     expect(areaOf([12, 15])).toBe('C');
   });
 });

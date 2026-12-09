@@ -194,6 +194,7 @@ describe('quest 7: letters B, C, D', () => {
   it('D: Wardoz is a zombie; coins and papers only after he is slain, then the goal is done', () => {
     expect(monster('m-wardoz')).toMatchObject({ type: 'zombie', name: 'Wardoz', cell: [16, 14] });
     expect(areaOf(monster('m-wardoz')!.cell!)).toBe('R19');
+    expect(note('D')?.when).toContainEqual({ monster: 'm-wardoz', alive: false });
     const there: GameEvent[] = [...via('d8'), open('d9'), open('d10')];
     expect(() => reduce(level, run(...there), search('R19'))).toThrow();
     const dead = run(...there, kill('m-wardoz'));
