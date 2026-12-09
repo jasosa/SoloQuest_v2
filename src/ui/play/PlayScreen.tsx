@@ -60,6 +60,8 @@ import { doorDetails, furnitureDetails, monsterDetails, trapDetails } from './el
 import { abilityLine, monsterTip } from './monsterTip';
 import { useFitMode } from '../FitToScreen';
 import { QuestSheet } from './QuestSheet';
+import { questRecap } from '../../engine/game/questRecap';
+import { recapLines } from './recapLines';
 import { EndAsk, EndSheet, type EndChoice } from './EndSheet';
 import { ZOOM_STRIP, ZoomLayer, playBoardFrame } from './ZoomLayer';
 import { TeamStrip, companionKey } from './TeamStrip';
@@ -1540,6 +1542,7 @@ export function PlayScreen({
                 : t('play.PlayScreen.backToTheQuests', 'Back to the quests')
             }
             leave={leaveWay(level)}
+            facts={recapLines(questRecap(level, state), nameOf)}
             onUndo={() => undo()}
           />
         ) : endAsk ? (
@@ -1884,6 +1887,7 @@ function EndScreen({
   onLeave,
   leaveLabel,
   leave,
+  facts,
   onUndo,
 }: {
   end: NonNullable<ReturnType<typeof endSummary>>;
@@ -1892,6 +1896,8 @@ function EndScreen({
   title: string;
   onLeave(): void;
   leaveLabel: string;
+  /** Plain fact lines from the recap. */
+  facts: readonly string[];
   onUndo(): void;
 }) {
   return (
@@ -1927,6 +1933,11 @@ function EndScreen({
             : t('play.PlayScreen.theGoalWasNot', 'The goal was not done.')}
         </p>
       )}
+      <ul className="recap" data-testid="end-recap">
+        {facts.map((f) => (
+          <li key={f}>{f}</li>
+        ))}
+      </ul>
       <ul className="goals end-goals">
         {end.objectives.map((o) => (
           <li key={o.id} className={o.done ? 'done' : ''}>
