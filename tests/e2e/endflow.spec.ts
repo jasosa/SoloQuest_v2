@@ -135,6 +135,42 @@ test.describe('the end flow (decision 97)', () => {
     await expect(finishChip(page)).toBeVisible(); // the goal is still done
   });
 
+  test('the end card shows the recap: Turns always, zero lines left out, fits in large print', async ({
+    page,
+  }) => {
+    await page.addInitScript(() =>
+      localStorage.setItem(
+        'soloquest-quest-settings',
+        JSON.stringify({ 'q01-the-trial': { largePrint: true } }),
+      ),
+    );
+    await gotoQuest(page, '/?quest=1&team=dwarf&nosave=1&seed=1');
+    await openEndSheet(page);
+    await btn(page, 'Leave without finishing').click();
+    await page.getByTestId('end-confirm').click();
+    const recap = page.getByTestId('end-recap');
+    await expect(recap).toContainText('Turns');
+    await expect(recap).not.toContainText('Slain');
+    await expect(recap).not.toContainText('Secret doors');
+    await expect(recap).not.toContainText('Heroes fallen');
+    await expect(recap).not.toContainText(' 0');
+    const back = btn(page, 'Back to the quests');
+    await expect(back).toBeVisible();
+    const box = (await back.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(834);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    await shot(page, 'endflow-recap');
+  });
+
+  test('the recap names the monsters slain', async ({ page }) => {
+    await slayVerag(page);
+    await page.getByTestId('sheet-finish').click();
+    await page.getByTestId('end-confirm').click();
+    await expect(page.getByTestId('end-recap')).toContainText('Slain: 1 ');
+    await expect(page.getByTestId('end-recap')).toContainText('Rooms entered');
+    await shot(page, 'endflow-recap-slain');
+  });
+
   test('a confirm button sits under its objective; pressing it closes the sheet and the message offers Finish', async ({
     page,
   }) => {

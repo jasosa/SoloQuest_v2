@@ -256,6 +256,18 @@ aside {
   margin-top: 8px;
 }
 
+.recap {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 8px 0;
+  border-top: 1.5px solid var(--ink);
+  border-bottom: 1.5px solid var(--ink);
+  font-weight: 700;
+}
+.recap li {
+  padding: 2px 0;
+}
+
 .end-goals {
   margin-bottom: 14px;
 }
@@ -1066,6 +1078,7 @@ header .goalline b {
 .app.play.large .roster .bp,
 .app.play.large .zinfo,
 .app.play.large .hint,
+.app.play.large .recap li,
 .app.play.large p {
   font-size: 20px;
 }

@@ -164,6 +164,8 @@ A local picture (a photo or scan of a map) to trace from. It stays on this devic
 
 **Endings in the end sheet.** The end sheet (see "End flow") lists one `btn alt` per custom ending of the quest (its label, for example "Sir Ragnar died") between the stairs button and "All heroes fell". A tap asks once, then ends the quest; "Undo the ending" on the end card brings it back.
 
+**End card recap.** Under the title and the goal line, a block of plain fact lines (`.recap`, bold Pagella, hairline ink rules above and below, 20 px in large print), then the objectives. Lines: "Turns 24", "Rooms entered 5", "Slain: 3 Orcs, 1 Mummy", "Secret doors found 2", "Rooms searched for treasure 1", "Notes read 3", "Heroes fallen: Wizard". A line whose number is 0 is left out, except Turns. Only what the players found or the app tracks; no totals of unseen things. The text comes from `recapLines` (`src/ui/play/recapLines.ts`) over the engine's `questRecap`.
+
 **End card for a custom ending.** Title "Quest over" (never "Quest complete"), the ending label in bold, the ending text if there is one, then "The goal was done" or "The goal was not done" and the objective ticks. No rewards line. "Back to the quests" and "Undo the ending" as for the other endings.
 
 **Blocked search.** When a treasure search meets a note that blocks it, the note card opens as for any quest note, with one extra line in the `extra` style: "The search was not used. The hero keeps the action." No card is drawn, no result sheet follows, and the hero is not greyed in "Who searches?".
