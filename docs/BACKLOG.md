@@ -388,6 +388,8 @@ All the texts of the application can be translated or modified with a tool, for 
 - [x] V3-B: spoiler test for every bundled quest (`src/content/quests/spoiler.test.ts`) and the `playerView(level, state)` selector the UI can adopt
 - [x] V3-C: "Quest rule modules" section in `docs/QUEST_FORMAT.md`
 - [x] V3-D: spoiler walk: for every bundled quest, open each reachable seen door and look from hint squares in turn; after every event the player view and `revealDiff` keep the same secrets and the diff lists only visible ids (`spoiler.test.ts`)
+- [x] V3-E: the spoiler walk also does room entries, zone and square notes, manual notes with every option of their choices, secret door and treasure searches, ice tunnels, traps and map crossings; q10 (teleport doors), fh05 and fh08 (tunnels, slide) now open all their doors
+- [x] V3-F: `questRecap(root, state)` in `src/engine/game/questRecap.ts`: rooms entered, monsters slain by type, secret doors found, treasure rooms searched, notes read, turns, heroes died, objectives (only found or tracked facts)
 
 ### V3-A: table-first audit and fixes (ui-dev)
 
