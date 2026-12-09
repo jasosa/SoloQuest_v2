@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseQuest } from '../quest/loader';
-import type { Quest } from '../quest/schema';
+import { checkQuestFile } from '../quest/checkFile';
+import { FORMAT_VERSION, type Quest } from '../quest/schema';
 import { testQuest } from '../quest/testQuest';
 import {
   QUEST_FILE_EXTENSION,
@@ -34,8 +35,9 @@ describe('export', () => {
   });
   it('has a stable key order and compact cell pairs', () => {
     const text = exportQuest(q01);
-    expect(Object.keys(JSON.parse(text)).slice(0, 5)).toEqual([
+    expect(Object.keys(JSON.parse(text)).slice(0, 6)).toEqual([
       'schemaVersion',
+      'formatVersion',
       'id',
       'number',
       'title',
@@ -44,6 +46,17 @@ describe('export', () => {
     expect(text).toContain('"a": [3, 17]');
     expect(text.endsWith('}\n')).toBe(true);
     expect(exportQuest(parseQuest(JSON.parse(text)))).toBe(text);
+  });
+  it('stamps the format version and still reads unstamped files', () => {
+    expect('formatVersion' in q01).toBe(false);
+    const data = JSON.parse(exportQuest(q01));
+    expect(data.formatVersion).toBe(FORMAT_VERSION);
+    expect(importQuest(exportQuest(q01)).ok).toBe(true);
+    const { formatVersion: _f, ...unstamped } = data;
+    void _f;
+    expect(importQuest(JSON.stringify(unstamped)).ok).toBe(true);
+    expect(checkQuestFile(JSON.stringify(unstamped)).ok).toBe(true);
+    expect(checkQuestFile(exportQuest(q01)).ok).toBe(true);
   });
   it('does not touch text that looks like a cell pair', () => {
     const q = {
@@ -86,12 +99,16 @@ describe('import', () => {
     const r = importQuest(exportQuest(q01));
     expect(r.ok).toBe(true);
     if (r.ok) {
-      expect(r.quest).toEqual({ ...q01, status: 'draft' }); // an import is a draft
+      expect(r.quest).toEqual({ ...q01, formatVersion: FORMAT_VERSION, status: 'draft' }); // an import is a draft
       expect(r.warnings).toEqual([]);
     }
     const withText: Quest = { ...q01, intro: { ...q01.intro, userText: 'x' } };
     const again = importQuest(exportQuest(withText));
-    expect(again.ok && again.quest).toEqual({ ...q01, status: 'draft' });
+    expect(again.ok && again.quest).toEqual({
+      ...q01,
+      formatVersion: FORMAT_VERSION,
+      status: 'draft',
+    });
   });
   it('drops userText found in a file and says so', () => {
     const data = JSON.parse(exportQuest(q01));

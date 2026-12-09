@@ -8,7 +8,7 @@ import { board } from '../board/board';
 import { isUserQuestId, newUserQuestId } from './ids';
 import { parseQuest, QuestParseError } from '../quest/loader';
 import { QuestVersionError } from '../quest/migrate';
-import type { Quest } from '../quest/schema';
+import { FORMAT_VERSION, type Quest } from '../quest/schema';
 import { validateQuestIssues, type Issue } from '../quest/validate';
 
 export const QUEST_FILE_EXTENSION = '.hqquest.json';
@@ -74,9 +74,10 @@ export function stripLocal(quest: Quest): Quest {
   return { ...rest, intro };
 }
 
-/** Pretty JSON with a fixed top-level key order, cell pairs on one line, no `userText`. */
+/** Pretty JSON with a fixed top-level key order, cell pairs on one line, no `userText`, stamped with `formatVersion`. */
 export function exportQuest(quest: Quest): string {
   const clean = stripLocal(quest) as unknown as Record<string, unknown>;
+  clean.formatVersion = FORMAT_VERSION;
   const ordered: Record<string, unknown> = {};
   for (const k of TOP_KEYS) if (clean[k] !== undefined) ordered[k] = clean[k];
   // a field of the schema that is not in the list yet must never be lost on export
