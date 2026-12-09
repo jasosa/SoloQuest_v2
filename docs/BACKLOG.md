@@ -382,12 +382,16 @@ All the texts of the application can be translated or modified with a tool, for 
 - [x] Texture packs: Adjust for tile pictures, ids `tile.<key>.<w>x<h>` (decision 109); size warnings for enemy, edge door and tunnel pictures in the preview check (the check warns about tile pictures too)
 - [x] Textures dialog by family with status marks, an eye preview of what each package replaces (pairs, including the false door and the team pictures) and import of several files (decision 125, port of the redesign of the stale branch `wt-texture-dialog`; Export, Delete and Adjust pictures moved into the preview)
 
-## V3
+## V3 (table-first release, `docs/V3_PLAN.md`)
+
+- [x] V3-A: `revealDiff(level, prev, next)` in `src/engine/game/playerView.ts`: what the last event made visible (new squares, monsters by type, furniture, doors, "?" traps, notes), for the "what changed" strip
+- [x] V3-B: spoiler test for every bundled quest (`src/content/quests/spoiler.test.ts`) and the `playerView(level, state)` selector the UI can adopt
+- [x] V3-C: "Quest rule modules" section in `docs/QUEST_FORMAT.md`
 
 ### V3-A: table-first audit and fixes (ui-dev)
 
 - [x] Audit of the play flows (`docs/V3_AUDIT.md`), cheap fixes: no "has no special action" line under "No actions", the selection ring stops pulsing after three beats
 - [x] Large print quest setting (per device, off by default): 20 px text, 32 px key numbers in Zargon cards and monster notes (`tests/e2e/largeprint.spec.ts`)
 - [x] Eyes on the board: a soft wash on the squares of the last reveal, still with reduced motion
-- [x] Slot for the "what changed" line, behind the adapter `src/ui/play/revealSummary.ts` (stub names new monsters)
-- [ ] engine-dev: `revealDiff`; ui-dev: swap it into `revealSummary.ts` and name furniture, doors and traps too
+- [x] Slot for the "what changed" line, behind the adapter `src/ui/play/revealSummary.ts` (built from `revealDiff`)
+- [x] `revealSummary.ts` uses `revealDiff` (monsters, furniture, doors)

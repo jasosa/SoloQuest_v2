@@ -186,7 +186,7 @@ export function PlayScreen({
   const traps = useMemo(() => trapsInView(level, state), [level, state]);
   const ruleHintsOn = useQuestSettings(level.quest.id).ruleHints;
   const largePrint = useQuestSettings(level.quest.id).largePrint;
-  const changed = useMemo(() => revealSummary(level, state, fx), [level, state, fx]);
+  const changed = useMemo(() => revealSummary(fx), [fx]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const living = useMemo(() => livingHeroes(team, state), [team, state]);
   const nameOf = useMemo(() => namer(team), [team]);

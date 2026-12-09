@@ -67,7 +67,7 @@ test.describe('eyes on the board (V3)', () => {
     await page.locator('[data-door="d2"]').click();
     await page.getByRole('button', { name: 'Open the door' }).click();
     await expect(page.locator('.reveal-hl').first()).toBeAttached();
-    await expect(page.getByTestId('what-changed')).toHaveText('Revealed: 2 Orcs');
+    await expect(page.getByTestId('what-changed')).toContainText('Revealed: 2 Orcs');
     // it plays once and ends clear
     await expect(page.locator('.reveal-hl').first()).toHaveCSS('opacity', '0', { timeout: 6000 });
     await shot(page, 'eyes-reveal');
@@ -80,4 +80,13 @@ test.describe('eyes on the board (V3)', () => {
     await page.getByRole('button', { name: 'Open the door' }).click();
     await expect(page.locator('.reveal-hl').first()).toHaveCSS('opacity', '0.1');
   });
+});
+
+test('Home links to the previous version', async ({ page }) => {
+  await page.goto('/?nosave=1');
+  const a = page.getByTestId('home-v2');
+  await expect(a).toHaveText('Previous version (v2)');
+  await expect(a).toHaveAttribute('href', /v2\/$/);
+  expect((await a.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await page.screenshot({ path: 'test-results/home-v2-link.png' });
 });

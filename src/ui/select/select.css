@@ -546,6 +546,14 @@ header.page-head {
   font-size: 16px;
   color: var(--text);
 }
+.home-prev a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .home-card .home-foot {
   margin-top: auto;
   font-size: 14px;
