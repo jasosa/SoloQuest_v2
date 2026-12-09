@@ -387,6 +387,7 @@ All the texts of the application can be translated or modified with a tool, for 
 - [x] V3-A: `revealDiff(level, prev, next)` in `src/engine/game/playerView.ts`: what the last event made visible (new squares, monsters by type, furniture, doors, "?" traps, notes), for the "what changed" strip
 - [x] V3-B: spoiler test for every bundled quest (`src/content/quests/spoiler.test.ts`) and the `playerView(level, state)` selector the UI can adopt
 - [x] V3-C: "Quest rule modules" section in `docs/QUEST_FORMAT.md`
+- [x] V3-D: spoiler walk: for every bundled quest, open each reachable seen door and look from hint squares in turn; after every event the player view and `revealDiff` keep the same secrets and the diff lists only visible ids (`spoiler.test.ts`)
 
 ### V3-A: table-first audit and fixes (ui-dev)
 
