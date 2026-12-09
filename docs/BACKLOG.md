@@ -395,6 +395,7 @@ All the texts of the application can be translated or modified with a tool, for 
 - [x] V3-H: `openAllDoors` option `includeSecret` (decision 128); Q2 alarm opens and reveals s1
 - [x] V3-I: `formatVersion` in the quest schema, `migrateQuest` with a `MIGRATIONS` table (`src/engine/quest/migrate.ts`)
 - [x] V3-J: `checkQuestFile(rawJson)`: `{ ok, errors, warnings }` with plain messages, paths and element ids (`src/engine/quest/checkFile.ts`)
+- [x] V3-K: quest items without tracking (owner decision 2026-12-09): Q7 purple flask is a found note plus a manual "Drink the purple flask" action that shows the effect; pattern "Items held by the players" in `docs/QUEST_FORMAT.md`. The "Quest items" idea below stays open for engine-side tracking only if the owner asks.
 
 ### V3-A: table-first audit and fixes (ui-dev)
 

@@ -256,6 +256,40 @@ The rule key names the note that ends the rule; the validator checks that the no
 }
 ```
 
+### Items held by the players
+
+The app does not track items (owner decision 2026-12-09, hard rule 2 stays): not who holds one, not how many. The players keep that on the table. An item with a use that matters to the quest is four small pieces of data:
+
+1. **A found note** on the search that finds it. It says only what the players may know and sets a flag (`flaskFound`). `giveItem` shows a line for the table and records nothing.
+2. **A manual use action**: a quest-wide `manual` note (no `target`) with a label such as "Drink the purple flask". Its `when` holds the found flag, so the button exists only after the find. It fires once. Add `repeat: true` if the item can be used again and again.
+3. **A question, only when needed.** If the effect depends on who uses it (a class, a place), the note's first effect is a `promptChoice` with one option per case. If the effect is the same for every hero, skip the question.
+4. **The effect**, in the note (or in the options): `showText` for the result, plus flags or counters if later notes need them.
+
+The hidden effect stays hidden: it is not in the found note, not in `giveItem`, and not in any text before the use action. The quest test asserts that the effect words are absent from the found prompt and present only after the action.
+
+Worked example, Quest 7 chest C (the purple flask, same effect for every drinker, so no question):
+
+```jsonc
+{
+  "id": "n-C",
+  "trigger": { "type": "treasureSearch", "area": "R17", "first": true },
+  "effects": [
+    { "type": "showText", "text": "Paraphrase: needle trap, then a flask of purple liquid nobody knows. A hero may keep it." },
+    { "type": "giveItem", "text": "Flask of purple liquid (unknown)" },
+    { "type": "setFlag", "flag": "flaskFound", "value": true }
+  ],
+  "consumesTreasure": true
+},
+{
+  "id": "n-C-drink",
+  "trigger": { "type": "manual", "label": "Drink the purple flask", "hint": "Press it when a hero drinks the flask." },
+  "when": [{ "flag": "flaskFound", "is": true }],
+  "effects": [{ "type": "showText", "title": "The purple flask", "text": "Paraphrase: the drinker turns to stone for 5 of that hero's turns, unharmable, then wakes." }]
+}
+```
+
+With a class-dependent effect, replace the last effect with a `promptChoice` ("Which kind of hero drinks it?") whose options each carry their own `showText`.
+
 Checklist for a new rule: the text is paraphrased, every effect is in the Effects table, any new `rules` key is in `RulesSchema`, and `npm run verify` (quest validation) passes. Secrets stay secret: texts of notes and the kind of a trap are only shown by an effect or a trigger, never by the map (`playerView` in `src/engine/game/playerView.ts` is what the players see).
 
 ## NPCs
