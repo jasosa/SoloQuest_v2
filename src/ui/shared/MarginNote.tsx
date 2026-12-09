@@ -1,12 +1,16 @@
 import { useRef, type ReactNode } from 'react';
 import { useModal } from './useModal';
 import { useZoom } from '../play/ZoomLayer';
+import { useLargePrint } from './largePrint';
 import { t } from '../../i18n/t';
 
 /** Size of the map area the note is placed in (the left grid cell of the play screen). */
-const NOTE_W = 252;
+const NOTE_W_BASE = 252;
+/** Large print (V3): a wider note, so 20 px text keeps short lines. */
+const NOTE_W_LARGE = 330;
 /** The tallest margin note (a monster with wound and heal) stays below this. */
-const SLOT_H = 280;
+const SLOT_H_BASE = 280;
+const SLOT_H_LARGE = 400;
 
 export interface MarginNoteProps {
   /** The tapped object, in map coordinates (px from the top left of the map area). */
@@ -28,6 +32,9 @@ export interface MarginNoteProps {
  * Closes with the x button or Esc (a tap outside is handled by the screen).
  */
 export function MarginNote({ anchor, below, kind, title, onClose, children }: MarginNoteProps) {
+  const large = useLargePrint();
+  const NOTE_W = large ? NOTE_W_LARGE : NOTE_W_BASE;
+  const SLOT_H = large ? SLOT_H_LARGE : SLOT_H_BASE;
   // not modal: it only takes part in the Escape stack, so Esc closes the top dialog first
   const ref = useRef<HTMLDivElement>(null);
   useModal(ref, { onEscape: onClose, trap: false, focus: 'none', restore: false });

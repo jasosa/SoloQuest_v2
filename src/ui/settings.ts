@@ -11,9 +11,11 @@ export interface QuestSettings {
   readonly ruleHints: boolean;
   /** "No Yeti hug in solo quests" (decision 59). Only matters in a quest for one hero. */
   readonly soloNoHug: boolean;
+  /** Large print (V3): body text from 20 px, key numbers 32 px on the play screen. Off by default. */
+  readonly largePrint: boolean;
 }
 
-const DEFAULTS: QuestSettings = { ruleHints: true, soloNoHug: true };
+const DEFAULTS: QuestSettings = { ruleHints: true, soloNoHug: true, largePrint: false };
 const KEY = 'soloquest-quest-settings';
 const listeners = new Set<() => void>();
 
@@ -40,6 +42,7 @@ export function getQuestSettings(questId: string): QuestSettings {
     s = {
       ruleHints: typeof own?.ruleHints === 'boolean' ? own.ruleHints : DEFAULTS.ruleHints,
       soloNoHug: typeof own?.soloNoHug === 'boolean' ? own.soloNoHug : DEFAULTS.soloNoHug,
+      largePrint: typeof own?.largePrint === 'boolean' ? own.largePrint : DEFAULTS.largePrint,
     };
     cache.set(questId, s);
   }

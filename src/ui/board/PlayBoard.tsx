@@ -1250,6 +1250,28 @@ export function PlayBoard({
     />
   ));
 
+  // Eyes on the board: the squares of the last reveal get a soft ink wash that fades after the ink
+  // spread, so the players can find the change on the physical board. Calm: it plays once.
+  const revealMarks =
+    fx !== null && fx.cells.size > 0 ? (
+      <g key={`rv${fx.id}`} data-testid="reveal-highlight" pointerEvents="none">
+        {[...fx.cells].map((k) => {
+          const [cx, cy] = parseKey(k);
+          return (
+            <rect
+              key={k}
+              className="reveal-hl"
+              x={cx * S}
+              y={cy * S}
+              width={S}
+              height={S}
+              fill={color.ink}
+            />
+          );
+        })}
+      </g>
+    ) : null;
+
   // The eye glyph on squares where "Look from here" can show more.
   // A square with a marker of its own shows the ring only: "Look from here" is in its note.
   const ringCells = new Set(squareMarkers(level, state).map((m) => cellKey(m.cell[0], m.cell[1])));
@@ -1443,6 +1465,7 @@ export function PlayBoard({
       {markerMarks}
       {letterMarks}
       {highlights}
+      {revealMarks}
       {tokens}
       {fogHits}
       {cellHits}

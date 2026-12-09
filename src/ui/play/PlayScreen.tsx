@@ -50,6 +50,9 @@ import { unthreatenedMovement } from '../../engine/game/ruleHints';
 import { liveMonstersInSight } from '../../engine/game/search';
 import { putTilesText, roomTilesAt, roomTilesInArea, startTiles } from '../../engine/game/tiles';
 import { useQuestSettings } from '../settings';
+import { LargePrintContext } from '../shared/largePrint';
+import { StatGrid } from '../shared/StatGrid';
+import { revealSummary } from './revealSummary';
 import { QuestSettingsCard } from '../shared/QuestSettingsCard';
 import { ForThisQuest } from './ForThisQuest';
 import { abilityLine, monsterTip } from './monsterTip';
@@ -182,6 +185,8 @@ export function PlayScreen({
   const alive = useMemo(() => monsters.filter((m) => !m.dead), [monsters]);
   const traps = useMemo(() => trapsInView(level, state), [level, state]);
   const ruleHintsOn = useQuestSettings(level.quest.id).ruleHints;
+  const largePrint = useQuestSettings(level.quest.id).largePrint;
+  const changed = useMemo(() => revealSummary(level, state, fx), [level, state, fx]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const living = useMemo(() => livingHeroes(team, state), [team, state]);
   const nameOf = useMemo(() => namer(team), [team]);
@@ -711,13 +716,6 @@ export function PlayScreen({
           }
           onClose={closeNote}
         >
-          {!(fv && fv.buttons.length > 0) && (
-            <p className="hint">
-              {t('play.PlayScreen.thisHasNoSpecial', 'This {furniture} has no special action.', {
-                furniture: furnitureName(sel.furniture).toLowerCase(),
-              })}
-            </p>
-          )}
           {roomTiles.map((t) => (
             <TileRule key={`rt${t.index}`} tile={t.tile} />
           ))}
@@ -962,13 +960,28 @@ export function PlayScreen({
         <MarginNote
           anchor={c ? toMap(c[0] + 0.5, c[1] + 0.5) : { x: 880, y: 120 }}
           kind={`${codes.get(m.id)} · ${m.name}`}
-          title={t('play.PlayScreen.moveAttDef', 'Move {move} · Att {att} · Def {def}', {
-            move: m.stats.move,
-            att: m.stats.att,
-            def: m.stats.def,
-          })}
+          title={
+            largePrint
+              ? m.name
+              : t('play.PlayScreen.moveAttDef', 'Move {move} · Att {att} · Def {def}', {
+                  move: m.stats.move,
+                  att: m.stats.att,
+                  def: m.stats.def,
+                })
+          }
           onClose={closeNote}
         >
+          {largePrint && (
+            <StatGrid
+              items={[
+                { label: t('play.PlayScreen.statMove', 'Move'), value: m.stats.move },
+                { label: t('play.PlayScreen.statAtt', 'Att'), value: m.stats.att },
+                { label: t('play.PlayScreen.statDef', 'Def'), value: m.stats.def },
+                { label: t('play.PlayScreen.statBody', 'Body'), value: `${m.body}/${m.maxBody}` },
+                { label: t('play.PlayScreen.statMind', 'Mind'), value: m.stats.mind },
+              ]}
+            />
+          )}
           {m.wandering && (
             <p className="warn">
               {m.fresh && m.wanderAt
@@ -1010,13 +1023,15 @@ export function PlayScreen({
               ))}
             </ul>
           )}
-          <p>
-            {t('play.PlayScreen.bodyOfMind', 'Body {body} of {maxBody} · Mind {mind}', {
-              body: m.body,
-              maxBody: m.maxBody,
-              mind: m.stats.mind,
-            })}
-          </p>
+          {!largePrint && (
+            <p>
+              {t('play.PlayScreen.bodyOfMind', 'Body {body} of {maxBody} · Mind {mind}', {
+                body: m.body,
+                maxBody: m.maxBody,
+                mind: m.stats.mind,
+              })}
+            </p>
+          )}
           {!m.attackOnly && m.maxBody > 1 && (
             <div className="row">
               <button
@@ -1087,535 +1102,548 @@ export function PlayScreen({
   }
 
   return (
-    <div className="app play" onClick={onRootClick}>
-      <header>
-        <button
-          className="back-btn"
-          aria-label={
-            playtest
-              ? t('play.PlayScreen.backToEditor', 'Back to editor')
-              : t('play.PlayScreen.quests', 'Quests')
-          }
-          onClick={playtest ? playtest.onBack : onLeave}
-        >
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 20 20"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
+    <LargePrintContext.Provider value={largePrint}>
+      <div className={'app play' + (largePrint ? ' large' : '')} onClick={onRootClick}>
+        <header>
+          <button
+            className="back-btn"
+            aria-label={
+              playtest
+                ? t('play.PlayScreen.backToEditor', 'Back to editor')
+                : t('play.PlayScreen.quests', 'Quests')
+            }
+            onClick={playtest ? playtest.onBack : onLeave}
           >
-            <path d="M12.5 4.5L7 10l5.5 5.5" />
-          </svg>
-        </button>
-        <div className="titleblock">
-          <h1 title={quest.title}>{quest.title}</h1>
-          <div className="subline">
-            <span className="qn">
-              {(playtest
-                ? 'Playtest'
-                : t('play.PlayScreen.quest', 'Quest {number}', { number: quest.number })) +
-                (quest.mapName ? `: ${quest.mapName}` : '')}
-            </span>
-            <button
-              className={'goalline' + (confirms.length > 0 ? ' dot' : '')}
-              data-testid="goal-line"
-              title={goalLine}
-              onClick={() => setEndOpen(true)}
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
             >
-              {!objectives.goalDone && <b>{t('play.PlayScreen.goal', 'Goal')} </b>}
-              {objectives.items.length > 1 && !objectives.goalDone && (
-                <span className="gcount">
-                  {t('play.PlayScreen.xOfYDone', '{done} of {total} done', {
-                    done: doneCount,
-                    total: objectives.items.length,
-                  })}
-                </span>
-              )}
-              <span className="gtext">
-                {goalLine || t('play.PlayScreen.endTheQuest', 'End the quest')}
+              <path d="M12.5 4.5L7 10l5.5 5.5" />
+            </svg>
+          </button>
+          <div className="titleblock">
+            <h1 title={quest.title}>{quest.title}</h1>
+            <div className="subline">
+              <span className="qn">
+                {(playtest
+                  ? 'Playtest'
+                  : t('play.PlayScreen.quest', 'Quest {number}', { number: quest.number })) +
+                  (quest.mapName ? `: ${quest.mapName}` : '')}
               </span>
-              <span aria-hidden="true">{' ›'}</span>
-              {confirms.length > 0 && (
-                <span className="sr">
-                  {t('play.PlayScreen.aConfirmButtonIsWaiting', 'A confirm button is waiting.')}
-                </span>
-              )}
-            </button>
-          </div>
-        </div>
-        <span className="turn">
-          {t('play.PlayScreen.turn', 'Turn')} <b>{state.turn}</b>
-        </span>
-        <button className="chip hdr" disabled={events.length === 0} onClick={() => undo()}>
-          {t('play.PlayScreen.undo', 'Undo')}
-        </button>
-        <button
-          className={'chip hdr' + (manual.length > 0 && !questOpen ? ' dot' : '')}
-          aria-pressed={questOpen}
-          data-testid="quest-chip"
-          onClick={() => setQuestOpen((v) => !v)}
-        >
-          {t('play.PlayScreen.questInfo', 'Quest info')}
-        </button>
-        <button
-          className="chip hdr"
-          data-testid="settings-chip"
-          onClick={() => setSettingsOpen(true)}
-        >
-          {t('play.PlayScreen.options', 'Options')}
-        </button>
-        {objectives.goalDone && (
-          <button
-            className="btn finish"
-            data-testid="finish-quest"
-            onClick={() => setEndAsk({ outcome: 'stairs', finished: true })}
-          >
-            {t('play.PlayScreen.finishTheQuest', 'Finish the quest')}
-          </button>
-        )}
-        {playtest && (
-          <button
-            className="chip"
-            aria-pressed={zargonView}
-            data-testid="zargon-view"
-            onClick={() => setZargonView((v) => !v)}
-          >
-            {t('play.PlayScreen.zargonView', 'Zargon view')}
-          </button>
-        )}
-      </header>
-
-      <TeamStrip
-        team={team}
-        dead={state.deadHeroes}
-        people={quest.npcs}
-        inPlay={npcs}
-        open={sel?.kind === 'hero' ? sel.hero : sel?.kind === 'npc' ? companionKey(sel.id) : null}
-        onOpen={(key) =>
-          choose(
-            key.startsWith('npc:')
-              ? { kind: 'npc', id: key.slice(4) }
-              : { kind: 'hero', hero: key },
-          )
-        }
-        onFell={(hero) => act({ type: 'HERO_DIED', hero })}
-        onClose={closeNote}
-      />
-
-      <ZoomLayer
-        strip={ZOOM_STRIP}
-        // the board's size and padding, with room for the arrow of an edge door
-        content={frame.content}
-        padding={frame.padding}
-        notes={
-          <>
-            {sheet?.t === 'place' && sheet.p.cell ? (
-              <MarginNote
-                anchor={toMap(sheet.p.cell[0] + 0.5, sheet.p.cell[1] + 0.5)}
-                kind={t('play.PlayScreen.newMonster', 'New monster')}
-                title={t('play.PlayScreen.putHere', 'Put {name} here', { name: sheet.p.name })}
-                onClose={nextSheet}
+              <button
+                className={'goalline' + (confirms.length > 0 ? ' dot' : '')}
+                data-testid="goal-line"
+                title={goalLine}
+                onClick={() => setEndOpen(true)}
               >
-                <p>
-                  {t('play.PlayScreen.putTheOnThe', 'Put the {monster} on the marked square.', {
-                    monster: MONSTER_NAMES[sheet.p.monsterType],
-                  })}
-                </p>
-                <button className="btn" onClick={nextSheet}>
-                  {t('play.PlayScreen.done', 'Done')}
-                </button>
-              </MarginNote>
-            ) : (
-              note
-            )}
-          </>
-        }
-      >
-        <PlayBoard
-          level={level}
-          state={state}
-          fx={fx}
-          codes={codes}
-          selection={zActive && zMonster ? { kind: 'monster', id: zMonster } : sel}
-          onSelect={choose}
-          onLetter={(id) => setReread(id)}
-          highlight={[
-            ...(sheet?.t === 'place' && sheet.p.cell ? [sheet.p.cell] : []),
-            // blocks and secret doors the last event put on the map
-            ...additionCells(level, prompts),
-            // the other end of a tunnel that was just used
-            ...(res?.prompts.flatMap((p) => (p.kind === 'tunnelUsed' ? [p.to] : [])) ?? []),
-          ]}
-          {...(adding?.t === 'pick' || adding?.t === 'wander' ? { onPickCell: pickedCell } : {})}
-          zargonView={zargonView}
-        />
-      </ZoomLayer>
-
-      <aside>
-        <div className="aside-scroll">
-          <section className="monsters">
-            <div className="lbl">{t('play.PlayScreen.monstersInPlay', 'Monsters in play')}</div>
-            <ul className="roster">
-              {alive.length === 0 && (
-                <li className="empty">
-                  {t('play.PlayScreen.noMonsterInSight', 'No monster in sight.')}
-                </li>
-              )}
-              {alive.map((m) => (
-                <RosterRow
-                  key={m.id}
-                  m={m}
-                  code={codes.get(m.id) ?? ''}
-                  fresh={fx?.freshMonsters.includes(m.id) ?? false}
-                  acted={state.doneThisTurn.includes(m.id)}
-                  selected={
-                    (sel?.kind === 'monster' && sel.id === m.id) || (zActive && zMonster === m.id)
-                  }
-                  focus={zActive && zMonster === m.id}
-                  nameOf={nameOf}
-                  onTap={() => choose({ kind: 'monster', id: m.id })}
-                />
-              ))}
-            </ul>
-          </section>
-        </div>
-        <div className="aside-foot">
-          {ruleHintsOn && unthreatenedMovement(level, state) && (
-            <section className="rules-hint" data-testid="free-move">
-              <div className="lbl">{t('play.PlayScreen.rulesHint', 'Rules hint')}</div>
-              <p className="hint">
-                {t(
-                  'play.PlayScreen.noMonsterIsAwake',
-                  'No monster is awake: you may move without rolling, counting each red die as 4.',
+                {!objectives.goalDone && <b>{t('play.PlayScreen.goal', 'Goal')} </b>}
+                {objectives.items.length > 1 && !objectives.goalDone && (
+                  <span className="gcount">
+                    {t('play.PlayScreen.xOfYDone', '{done} of {total} done', {
+                      done: doneCount,
+                      total: objectives.items.length,
+                    })}
+                  </span>
                 )}
-              </p>
-            </section>
-          )}
-          {wandering && (
-            <p className="wander">
-              {t('play.PlayScreen.wanderingMonster2', 'Wandering monster:')}{' '}
-              <b>
-                {'monster' in wandering
-                  ? ((wandering.enemy
-                      ? quest.enemyDefs.find((e) => e.id === wandering.enemy)?.name
-                      : undefined) ?? MONSTER_NAMES[wandering.monster])
-                  : wandering.text}
-              </b>
-            </p>
-          )}
-          {adding?.t === 'type' ? (
-            <div className="add-monster" data-testid="add-monster">
-              <label>
-                {t('play.PlayScreen.monster', 'Monster')}
-                <select
-                  aria-label={t('play.PlayScreen.monsterToAdd', 'Monster to add')}
-                  value={adding.type}
-                  onChange={(e) => setAdding({ t: 'type', type: e.target.value as MonsterType })}
-                >
-                  {MONSTER_TYPES.map((t) => (
-                    <option key={t} value={t}>
-                      {MONSTER_NAMES[t]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button className="btn" onClick={() => setAdding({ t: 'pick', type: adding.type })}>
-                {t('play.PlayScreen.chooseItsSquare', 'Choose its square')}
-              </button>
-              <button className="btn alt" onClick={() => setAdding(null)}>
-                {t('play.PlayScreen.cancel', 'Cancel')}
+                <span className="gtext">
+                  {goalLine || t('play.PlayScreen.endTheQuest', 'End the quest')}
+                </span>
+                <span aria-hidden="true">{' ›'}</span>
+                {confirms.length > 0 && (
+                  <span className="sr">
+                    {t('play.PlayScreen.aConfirmButtonIsWaiting', 'A confirm button is waiting.')}
+                  </span>
+                )}
               </button>
             </div>
-          ) : (
-            <button
-              className="btn alt add-monster-btn"
-              data-testid="add-monster-btn"
-              onClick={() => setAdding({ t: 'type', type: 'goblin' })}
-            >
-              {t('play.PlayScreen.addAMonster', 'Add a monster')}
-            </button>
-          )}
-          <button className="zargon-btn" onClick={() => setZOpen(true)}>
-            {t('play.PlayScreen.zargonsTurn', "Zargon's turn")}
-            <small>{progressLabel(progress)}</small>
+          </div>
+          <span className="turn">
+            {t('play.PlayScreen.turn', 'Turn')} <b>{state.turn}</b>
+          </span>
+          <button className="chip hdr" disabled={events.length === 0} onClick={() => undo()}>
+            {t('play.PlayScreen.undo', 'Undo')}
           </button>
-        </div>
-      </aside>
-
-      {(adding?.t === 'pick' || adding?.t === 'wander') && (
-        <div className="pick-banner" role="status" data-testid="pick-banner">
-          {adding.t === 'pick'
-            ? t(
-                'play.PlayScreen.tapTheSquareWhere',
-                'Tap the square where you put the {monster}.',
-                {
-                  monster: MONSTER_NAMES[adding.type],
-                },
-              )
-            : adding.total > 1
-              ? t(
-                  'play.PlayScreen.tapTheSquareWhere2',
-                  'Tap the square where you put wandering monster {number} of {total}, {where} the {hero}.',
-                  {
-                    number: adding.cells.length + 1,
-                    total: adding.total,
-                    where:
-                      adding.cells.length === 0
-                        ? t('play.PlayScreen.nextTo', 'next to')
-                        : t('play.PlayScreen.asCloseAs', 'as close as you can to'),
-                    hero: nameOf(adding.hero),
-                  },
-                )
-              : t(
-                  'play.PlayScreen.tapTheSquareWhere3',
-                  'Tap the square where you put the wandering monster, next to the {hero}.',
-                  { hero: nameOf(adding.hero) },
-                )}
-          <button className="link" onClick={() => setAdding(null)}>
-            {t('play.PlayScreen.cancel', 'Cancel')}
-          </button>
-        </div>
-      )}
-
-      {revealAsk && (
-        <NoteCard
-          kind={t('play.PlayScreen.map', 'Map')}
-          title={t('play.PlayScreen.revealWhatIsHere2', 'Reveal what is here?')}
-          onClose={() => setRevealAsk(null)}
-        >
-          <p>
-            {areaAt(level.board, revealAsk[0], revealAsk[1]) === 'C'
-              ? t('play.PlayScreen.itShowsWhatCan', 'It shows what can be seen from this square.')
-              : t('play.PlayScreen.itShowsEverythingIn', 'It shows everything in this room.')}
-          </p>
           <button
-            className="btn"
-            data-testid="reveal-confirm"
-            onClick={() => {
-              const at = revealAsk;
-              setRevealAsk(null);
-              run({ type: 'REVEAL_AREA', cell: [at[0], at[1]] }, toMap(at[0] + 0.5, at[1] + 0.5));
-            }}
+            className={'chip hdr' + (manual.length > 0 && !questOpen ? ' dot' : '')}
+            aria-pressed={questOpen}
+            data-testid="quest-chip"
+            onClick={() => setQuestOpen((v) => !v)}
           >
-            {t('play.PlayScreen.reveal', 'Reveal')}
+            {t('play.PlayScreen.questInfo', 'Quest info')}
           </button>
-          <button className="btn alt" onClick={() => setRevealAsk(null)}>
-            {t('play.PlayScreen.cancel', 'Cancel')}
+          <button
+            className="chip hdr"
+            data-testid="settings-chip"
+            onClick={() => setSettingsOpen(true)}
+          >
+            {t('play.PlayScreen.options', 'Options')}
           </button>
-        </NoteCard>
-      )}
-
-      {questOpen && !end && (
-        <QuestSheet
-          goalDoneText={goalDoneText(level)}
-          number={playtest ? 'playtest' : quest.number}
-          title={quest.title}
-          intro={quest.intro.summary}
-          startTexts={[
-            ...startTexts(level),
-            ...(startTiles(level).length > 0 ? [putTilesText(startTiles(level))] : []),
-          ]}
-          objectives={objectives}
-          actions={manual}
-          notes={sheetNotes}
-          log={log}
-          onClose={() => setQuestOpen(false)}
-          onPress={(note) => {
-            setQuestOpen(false);
-            dispatch({ type: 'MANUAL_TRIGGER', note });
-          }}
-          onRead={(id) => {
-            setQuestOpen(false);
-            setBackToSheet(true);
-            setReread(id);
-          }}
-        />
-      )}
-
-      {settingsOpen && (
-        <QuestSettingsCard
-          questId={level.quest.id}
-          title={quest.title}
-          solo={quest.team?.solo === true}
-          campaign={
-            campaign && campaigns && manifest && campaignId
-              ? {
-                  store: campaigns,
-                  pack: manifest,
-                  campaignId,
-                  onChange: () => setCampaignTick((n) => n + 1),
-                }
-              : undefined
-          }
-          onClose={() => setSettingsOpen(false)}
-        />
-      )}
-
-      {end ? (
-        <EndScreen
-          end={end}
-          title={quest.title}
-          onLeave={playtest ? playtest.onBack : onLeave}
-          leaveLabel={
-            playtest
-              ? t('play.PlayScreen.backToEditor', 'Back to editor')
-              : t('play.PlayScreen.backToTheQuests', 'Back to the quests')
-          }
-          leave={leaveWay(level)}
-          onUndo={() => undo()}
-        />
-      ) : endAsk ? (
-        <EndAsk
-          choice={endAsk}
-          way={leaveWay(level)}
-          onYes={() => endQuest(endAsk)}
-          onBack={() => setEndAsk(null)}
-        />
-      ) : sheet?.t === 'note' ? (
-        <NoteSheet p={sheet.p} onClose={nextSheet} />
-      ) : sheet?.t === 'goal' ? (
-        <NoteCard
-          kind={t('play.PlayScreen.objectiveDone', 'Objective done')}
-          title={sheet.p.text}
-          onClose={nextSheet}
-        >
-          <p>
-            {sheet.all
-              ? t(
-                  'play.PlayScreen.allObjectivesAreDone',
-                  'All objectives are done. {next}, then end the quest.',
-                  {
-                    next: level.quest.leave
-                      ? t('play.PlayScreen.theHeroesLeave', 'The heroes leave {way}', {
-                          way: level.quest.leave,
-                        })
-                      : t('play.PlayScreen.bringHeroesBack', 'Bring the heroes back to the stairs'),
-                  },
-                )
-              : t(
-                  'play.PlayScreen.thisObjectiveIsDone',
-                  'This objective is done. The quest goes on.',
-                )}
-          </p>
-          {sheet.all && (
+          {objectives.goalDone && (
             <button
-              className="btn"
-              data-testid="sheet-finish"
-              onClick={() => {
-                nextSheet();
-                setEndAsk({ outcome: 'stairs', finished: true });
-              }}
+              className="btn finish"
+              data-testid="finish-quest"
+              onClick={() => setEndAsk({ outcome: 'stairs', finished: true })}
             >
               {t('play.PlayScreen.finishTheQuest', 'Finish the quest')}
             </button>
           )}
-          <button className={sheet.all ? 'btn alt' : 'btn'} onClick={nextSheet}>
-            {t('play.PlayScreen.continue', 'Continue')}
-          </button>
-        </NoteCard>
-      ) : pending ? (
-        <NoteCard
-          kind={t('play.PlayScreen.questNote', 'Quest note')}
-          title={t('play.PlayScreen.choose', 'Choose')}
-        >
-          <p>{pending.text}</p>
-          {pending.options.map((o, i) => (
+          {playtest && (
             <button
-              key={i}
-              className={i === 0 ? 'btn' : 'btn alt'}
-              onClick={() => dispatch({ type: 'CHOOSE', note: pending.note, option: i })}
+              className="chip"
+              aria-pressed={zargonView}
+              data-testid="zargon-view"
+              onClick={() => setZargonView((v) => !v)}
             >
-              {o.label}
+              {t('play.PlayScreen.zargonView', 'Zargon view')}
             </button>
-          ))}
-        </NoteCard>
-      ) : reread ? (
-        <RereadSheet
-          entry={journalEntries.find((e) => e.id === reread)}
-          onClose={() => {
-            setReread(null);
-            if (backToSheet) setQuestOpen(true);
-            setBackToSheet(false);
-          }}
-        >
-          {rereadButtons}
-        </RereadSheet>
-      ) : endOpen ? (
-        <EndSheet
-          objectives={objectives}
-          confirms={confirms}
-          endings={endings}
-          way={leaveWay(level)}
-          onConfirm={(objective) => {
-            setEndOpen(false);
-            dispatch({ type: 'CONFIRM_OBJECTIVE', objective });
-          }}
-          onChoose={setEndAsk}
-          onClose={() => setEndOpen(false)}
-        />
-      ) : allFallen && !endOpen && !fallenDismissed ? (
-        <NoteCard
-          kind={t('play.PlayScreen.theHeroes', 'The heroes')}
-          title={t('play.PlayScreen.allHeroesHaveFallen', 'All heroes have fallen')}
-          onClose={() => setFallenDismissed(true)}
-        >
-          <p>
-            {t(
-              'play.PlayScreen.thereIsNobodyLeft',
-              'There is nobody left to play. End the quest, or undo the last fall.',
-            )}
-          </p>
-          <button className="btn" onClick={() => setEndOpen(true)}>
-            {t('play.PlayScreen.endQuest', 'End quest')}
-          </button>
-          <button className="btn alt" onClick={() => setFallenDismissed(true)}>
-            {t('play.PlayScreen.backToTheMap', 'Back to the map')}
-          </button>
-        </NoteCard>
-      ) : zActive ? (
-        <ZargonDialog
-          seq={seq}
-          turn={state.turn}
-          codes={codes}
-          monsters={monsters}
-          allFallen={allFallen}
-          dispatch={dispatch}
-          onRead={(id) =>
-            setRead({ turn: state.turn, ids: [...(read.turn === state.turn ? read.ids : []), id] })
-          }
-          onClose={() => setZOpen(false)}
-          onEnd={() => {
-            setZOpen(false);
-            dispatch({ type: 'ZARGON_TURN_END' });
-          }}
-          onEndQuest={() => {
-            setZOpen(false);
-            setEndOpen(true);
-          }}
-        />
-      ) : null}
-
-      {toast && (
-        <ToastBox
-          key={toast.id}
-          text={toast.text}
-          onMore={(text) => {
-            setFullMessage(text);
-            dismissToast();
-          }}
-        >
-          {toast.undo && (
-            <button onClick={() => undo()}>{t('play.PlayScreen.undo', 'Undo')}</button>
           )}
-        </ToastBox>
-      )}
-      {fullMessage && <FullMessage text={fullMessage} onClose={() => setFullMessage(null)} />}
-    </div>
+        </header>
+
+        <TeamStrip
+          team={team}
+          dead={state.deadHeroes}
+          people={quest.npcs}
+          inPlay={npcs}
+          open={sel?.kind === 'hero' ? sel.hero : sel?.kind === 'npc' ? companionKey(sel.id) : null}
+          onOpen={(key) =>
+            choose(
+              key.startsWith('npc:')
+                ? { kind: 'npc', id: key.slice(4) }
+                : { kind: 'hero', hero: key },
+            )
+          }
+          onFell={(hero) => act({ type: 'HERO_DIED', hero })}
+          onClose={closeNote}
+        />
+
+        <ZoomLayer
+          strip={ZOOM_STRIP}
+          // the board's size and padding, with room for the arrow of an edge door
+          content={frame.content}
+          padding={frame.padding}
+          notes={
+            <>
+              {sheet?.t === 'place' && sheet.p.cell ? (
+                <MarginNote
+                  anchor={toMap(sheet.p.cell[0] + 0.5, sheet.p.cell[1] + 0.5)}
+                  kind={t('play.PlayScreen.newMonster', 'New monster')}
+                  title={t('play.PlayScreen.putHere', 'Put {name} here', { name: sheet.p.name })}
+                  onClose={nextSheet}
+                >
+                  <p>
+                    {t('play.PlayScreen.putTheOnThe', 'Put the {monster} on the marked square.', {
+                      monster: MONSTER_NAMES[sheet.p.monsterType],
+                    })}
+                  </p>
+                  <button className="btn" onClick={nextSheet}>
+                    {t('play.PlayScreen.done', 'Done')}
+                  </button>
+                </MarginNote>
+              ) : (
+                note
+              )}
+            </>
+          }
+        >
+          <PlayBoard
+            level={level}
+            state={state}
+            fx={fx}
+            codes={codes}
+            selection={zActive && zMonster ? { kind: 'monster', id: zMonster } : sel}
+            onSelect={choose}
+            onLetter={(id) => setReread(id)}
+            highlight={[
+              ...(sheet?.t === 'place' && sheet.p.cell ? [sheet.p.cell] : []),
+              // blocks and secret doors the last event put on the map
+              ...additionCells(level, prompts),
+              // the other end of a tunnel that was just used
+              ...(res?.prompts.flatMap((p) => (p.kind === 'tunnelUsed' ? [p.to] : [])) ?? []),
+            ]}
+            {...(adding?.t === 'pick' || adding?.t === 'wander' ? { onPickCell: pickedCell } : {})}
+            zargonView={zargonView}
+          />
+        </ZoomLayer>
+
+        <aside>
+          <div className="aside-scroll">
+            <section className="monsters">
+              <div className="lbl">{t('play.PlayScreen.monstersInPlay', 'Monsters in play')}</div>
+              <ul className="roster">
+                {alive.length === 0 && (
+                  <li className="empty">
+                    {t('play.PlayScreen.noMonsterInSight', 'No monster in sight.')}
+                  </li>
+                )}
+                {alive.map((m) => (
+                  <RosterRow
+                    key={m.id}
+                    m={m}
+                    code={codes.get(m.id) ?? ''}
+                    fresh={fx?.freshMonsters.includes(m.id) ?? false}
+                    acted={state.doneThisTurn.includes(m.id)}
+                    selected={
+                      (sel?.kind === 'monster' && sel.id === m.id) || (zActive && zMonster === m.id)
+                    }
+                    focus={zActive && zMonster === m.id}
+                    nameOf={nameOf}
+                    onTap={() => choose({ kind: 'monster', id: m.id })}
+                  />
+                ))}
+              </ul>
+            </section>
+          </div>
+          <div className="aside-foot">
+            {changed && (
+              <p className="changed" data-testid="what-changed" aria-live="polite" key={fx?.id}>
+                {changed}
+              </p>
+            )}
+            {ruleHintsOn && unthreatenedMovement(level, state) && (
+              <section className="rules-hint" data-testid="free-move">
+                <div className="lbl">{t('play.PlayScreen.rulesHint', 'Rules hint')}</div>
+                <p className="hint">
+                  {t(
+                    'play.PlayScreen.noMonsterIsAwake',
+                    'No monster is awake: you may move without rolling, counting each red die as 4.',
+                  )}
+                </p>
+              </section>
+            )}
+            {wandering && (
+              <p className="wander">
+                {t('play.PlayScreen.wanderingMonster2', 'Wandering monster:')}{' '}
+                <b>
+                  {'monster' in wandering
+                    ? ((wandering.enemy
+                        ? quest.enemyDefs.find((e) => e.id === wandering.enemy)?.name
+                        : undefined) ?? MONSTER_NAMES[wandering.monster])
+                    : wandering.text}
+                </b>
+              </p>
+            )}
+            {adding?.t === 'type' ? (
+              <div className="add-monster" data-testid="add-monster">
+                <label>
+                  {t('play.PlayScreen.monster', 'Monster')}
+                  <select
+                    aria-label={t('play.PlayScreen.monsterToAdd', 'Monster to add')}
+                    value={adding.type}
+                    onChange={(e) => setAdding({ t: 'type', type: e.target.value as MonsterType })}
+                  >
+                    {MONSTER_TYPES.map((t) => (
+                      <option key={t} value={t}>
+                        {MONSTER_NAMES[t]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button className="btn" onClick={() => setAdding({ t: 'pick', type: adding.type })}>
+                  {t('play.PlayScreen.chooseItsSquare', 'Choose its square')}
+                </button>
+                <button className="btn alt" onClick={() => setAdding(null)}>
+                  {t('play.PlayScreen.cancel', 'Cancel')}
+                </button>
+              </div>
+            ) : (
+              <button
+                className="btn alt add-monster-btn"
+                data-testid="add-monster-btn"
+                onClick={() => setAdding({ t: 'type', type: 'goblin' })}
+              >
+                {t('play.PlayScreen.addAMonster', 'Add a monster')}
+              </button>
+            )}
+            <button className="zargon-btn" onClick={() => setZOpen(true)}>
+              {t('play.PlayScreen.zargonsTurn', "Zargon's turn")}
+              <small>{progressLabel(progress)}</small>
+            </button>
+          </div>
+        </aside>
+
+        {(adding?.t === 'pick' || adding?.t === 'wander') && (
+          <div className="pick-banner" role="status" data-testid="pick-banner">
+            {adding.t === 'pick'
+              ? t(
+                  'play.PlayScreen.tapTheSquareWhere',
+                  'Tap the square where you put the {monster}.',
+                  {
+                    monster: MONSTER_NAMES[adding.type],
+                  },
+                )
+              : adding.total > 1
+                ? t(
+                    'play.PlayScreen.tapTheSquareWhere2',
+                    'Tap the square where you put wandering monster {number} of {total}, {where} the {hero}.',
+                    {
+                      number: adding.cells.length + 1,
+                      total: adding.total,
+                      where:
+                        adding.cells.length === 0
+                          ? t('play.PlayScreen.nextTo', 'next to')
+                          : t('play.PlayScreen.asCloseAs', 'as close as you can to'),
+                      hero: nameOf(adding.hero),
+                    },
+                  )
+                : t(
+                    'play.PlayScreen.tapTheSquareWhere3',
+                    'Tap the square where you put the wandering monster, next to the {hero}.',
+                    { hero: nameOf(adding.hero) },
+                  )}
+            <button className="link" onClick={() => setAdding(null)}>
+              {t('play.PlayScreen.cancel', 'Cancel')}
+            </button>
+          </div>
+        )}
+
+        {revealAsk && (
+          <NoteCard
+            kind={t('play.PlayScreen.map', 'Map')}
+            title={t('play.PlayScreen.revealWhatIsHere2', 'Reveal what is here?')}
+            onClose={() => setRevealAsk(null)}
+          >
+            <p>
+              {areaAt(level.board, revealAsk[0], revealAsk[1]) === 'C'
+                ? t('play.PlayScreen.itShowsWhatCan', 'It shows what can be seen from this square.')
+                : t('play.PlayScreen.itShowsEverythingIn', 'It shows everything in this room.')}
+            </p>
+            <button
+              className="btn"
+              data-testid="reveal-confirm"
+              onClick={() => {
+                const at = revealAsk;
+                setRevealAsk(null);
+                run({ type: 'REVEAL_AREA', cell: [at[0], at[1]] }, toMap(at[0] + 0.5, at[1] + 0.5));
+              }}
+            >
+              {t('play.PlayScreen.reveal', 'Reveal')}
+            </button>
+            <button className="btn alt" onClick={() => setRevealAsk(null)}>
+              {t('play.PlayScreen.cancel', 'Cancel')}
+            </button>
+          </NoteCard>
+        )}
+
+        {questOpen && !end && (
+          <QuestSheet
+            goalDoneText={goalDoneText(level)}
+            number={playtest ? 'playtest' : quest.number}
+            title={quest.title}
+            intro={quest.intro.summary}
+            startTexts={[
+              ...startTexts(level),
+              ...(startTiles(level).length > 0 ? [putTilesText(startTiles(level))] : []),
+            ]}
+            objectives={objectives}
+            actions={manual}
+            notes={sheetNotes}
+            log={log}
+            onClose={() => setQuestOpen(false)}
+            onPress={(note) => {
+              setQuestOpen(false);
+              dispatch({ type: 'MANUAL_TRIGGER', note });
+            }}
+            onRead={(id) => {
+              setQuestOpen(false);
+              setBackToSheet(true);
+              setReread(id);
+            }}
+          />
+        )}
+
+        {settingsOpen && (
+          <QuestSettingsCard
+            questId={level.quest.id}
+            title={quest.title}
+            solo={quest.team?.solo === true}
+            campaign={
+              campaign && campaigns && manifest && campaignId
+                ? {
+                    store: campaigns,
+                    pack: manifest,
+                    campaignId,
+                    onChange: () => setCampaignTick((n) => n + 1),
+                  }
+                : undefined
+            }
+            onClose={() => setSettingsOpen(false)}
+          />
+        )}
+
+        {end ? (
+          <EndScreen
+            end={end}
+            title={quest.title}
+            onLeave={playtest ? playtest.onBack : onLeave}
+            leaveLabel={
+              playtest
+                ? t('play.PlayScreen.backToEditor', 'Back to editor')
+                : t('play.PlayScreen.backToTheQuests', 'Back to the quests')
+            }
+            leave={leaveWay(level)}
+            onUndo={() => undo()}
+          />
+        ) : endAsk ? (
+          <EndAsk
+            choice={endAsk}
+            way={leaveWay(level)}
+            onYes={() => endQuest(endAsk)}
+            onBack={() => setEndAsk(null)}
+          />
+        ) : sheet?.t === 'note' ? (
+          <NoteSheet p={sheet.p} onClose={nextSheet} />
+        ) : sheet?.t === 'goal' ? (
+          <NoteCard
+            kind={t('play.PlayScreen.objectiveDone', 'Objective done')}
+            title={sheet.p.text}
+            onClose={nextSheet}
+          >
+            <p>
+              {sheet.all
+                ? t(
+                    'play.PlayScreen.allObjectivesAreDone',
+                    'All objectives are done. {next}, then end the quest.',
+                    {
+                      next: level.quest.leave
+                        ? t('play.PlayScreen.theHeroesLeave', 'The heroes leave {way}', {
+                            way: level.quest.leave,
+                          })
+                        : t(
+                            'play.PlayScreen.bringHeroesBack',
+                            'Bring the heroes back to the stairs',
+                          ),
+                    },
+                  )
+                : t(
+                    'play.PlayScreen.thisObjectiveIsDone',
+                    'This objective is done. The quest goes on.',
+                  )}
+            </p>
+            {sheet.all && (
+              <button
+                className="btn"
+                data-testid="sheet-finish"
+                onClick={() => {
+                  nextSheet();
+                  setEndAsk({ outcome: 'stairs', finished: true });
+                }}
+              >
+                {t('play.PlayScreen.finishTheQuest', 'Finish the quest')}
+              </button>
+            )}
+            <button className={sheet.all ? 'btn alt' : 'btn'} onClick={nextSheet}>
+              {t('play.PlayScreen.continue', 'Continue')}
+            </button>
+          </NoteCard>
+        ) : pending ? (
+          <NoteCard
+            kind={t('play.PlayScreen.questNote', 'Quest note')}
+            title={t('play.PlayScreen.choose', 'Choose')}
+          >
+            <p>{pending.text}</p>
+            {pending.options.map((o, i) => (
+              <button
+                key={i}
+                className={i === 0 ? 'btn' : 'btn alt'}
+                onClick={() => dispatch({ type: 'CHOOSE', note: pending.note, option: i })}
+              >
+                {o.label}
+              </button>
+            ))}
+          </NoteCard>
+        ) : reread ? (
+          <RereadSheet
+            entry={journalEntries.find((e) => e.id === reread)}
+            onClose={() => {
+              setReread(null);
+              if (backToSheet) setQuestOpen(true);
+              setBackToSheet(false);
+            }}
+          >
+            {rereadButtons}
+          </RereadSheet>
+        ) : endOpen ? (
+          <EndSheet
+            objectives={objectives}
+            confirms={confirms}
+            endings={endings}
+            way={leaveWay(level)}
+            onConfirm={(objective) => {
+              setEndOpen(false);
+              dispatch({ type: 'CONFIRM_OBJECTIVE', objective });
+            }}
+            onChoose={setEndAsk}
+            onClose={() => setEndOpen(false)}
+          />
+        ) : allFallen && !endOpen && !fallenDismissed ? (
+          <NoteCard
+            kind={t('play.PlayScreen.theHeroes', 'The heroes')}
+            title={t('play.PlayScreen.allHeroesHaveFallen', 'All heroes have fallen')}
+            onClose={() => setFallenDismissed(true)}
+          >
+            <p>
+              {t(
+                'play.PlayScreen.thereIsNobodyLeft',
+                'There is nobody left to play. End the quest, or undo the last fall.',
+              )}
+            </p>
+            <button className="btn" onClick={() => setEndOpen(true)}>
+              {t('play.PlayScreen.endQuest', 'End quest')}
+            </button>
+            <button className="btn alt" onClick={() => setFallenDismissed(true)}>
+              {t('play.PlayScreen.backToTheMap', 'Back to the map')}
+            </button>
+          </NoteCard>
+        ) : zActive ? (
+          <ZargonDialog
+            seq={seq}
+            turn={state.turn}
+            codes={codes}
+            monsters={monsters}
+            allFallen={allFallen}
+            dispatch={dispatch}
+            onRead={(id) =>
+              setRead({
+                turn: state.turn,
+                ids: [...(read.turn === state.turn ? read.ids : []), id],
+              })
+            }
+            onClose={() => setZOpen(false)}
+            onEnd={() => {
+              setZOpen(false);
+              dispatch({ type: 'ZARGON_TURN_END' });
+            }}
+            onEndQuest={() => {
+              setZOpen(false);
+              setEndOpen(true);
+            }}
+          />
+        ) : null}
+
+        {toast && (
+          <ToastBox
+            key={toast.id}
+            text={toast.text}
+            onMore={(text) => {
+              setFullMessage(text);
+              dismissToast();
+            }}
+          >
+            {toast.undo && (
+              <button onClick={() => undo()}>{t('play.PlayScreen.undo', 'Undo')}</button>
+            )}
+          </ToastBox>
+        )}
+        {fullMessage && <FullMessage text={fullMessage} onClose={() => setFullMessage(null)} />}
+      </div>
+    </LargePrintContext.Provider>
   );
 }
 

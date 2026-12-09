@@ -98,6 +98,17 @@ export function SettingsRows({
         variant={variant}
         onToggle={() => setQuestSetting(questId, 'ruleHints', !s.ruleHints)}
       />
+      <SwitchRow
+        label={t('shared.QuestSettingsCard.largePrint', 'Large print')}
+        hint={t(
+          'shared.QuestSettingsCard.biggerTextOnThe',
+          'Bigger text on the play screen, and big numbers on monster cards. Kept on this device.',
+        )}
+        on={s.largePrint}
+        testId="large-print"
+        variant={variant}
+        onToggle={() => setQuestSetting(questId, 'largePrint', !s.largePrint)}
+      />
       {solo && (
         <SwitchRow
           label={t('shared.QuestSettingsCard.noYetiHugIn', 'No Yeti hug in solo quests')}

@@ -43,9 +43,32 @@ header .turn b {
   }
 }
 .selring {
-  animation: pulse 1.6s ease-in-out infinite;
+  animation: pulse 1.6s ease-in-out 3; /* calm: it stops after three beats */
   transform-box: fill-box;
   transform-origin: center;
+}
+/* Eyes on the board: the squares a reveal showed fade from a soft ink wash (after the ink spread). */
+.reveal-hl {
+  opacity: 0;
+  animation: revealhl 2.4s ease-out 0.55s both;
+}
+@keyframes revealhl {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.22;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* no motion: the wash stays, still and light, until the next event */
+  .reveal-hl {
+    animation: none !important;
+    opacity: 0.1;
+  }
 }
 @keyframes pulse {
   50% {
@@ -1022,4 +1045,92 @@ header .goalline b {
 .team-pic {
   display: block;
   overflow: visible;
+}
+
+/* ---------- what changed: one line under the roster after a reveal ---------- */
+.changed {
+  font-size: 15px;
+  color: var(--ink);
+  border-left: 3px solid var(--ink);
+  padding: 2px 0 2px 10px;
+  margin: 0;
+}
+
+/* ---------- Large print (quest setting, DESIGN.md "Large print") ---------- */
+.app.play.large {
+  font-size: 20px;
+}
+.app.play.large header .turn,
+.app.play.large .changed,
+.app.play.large .roster .st,
+.app.play.large .roster .bp,
+.app.play.large .zinfo,
+.app.play.large .hint,
+.app.play.large p {
+  font-size: 20px;
+}
+.app.play.large .roster .nm {
+  font-size: 22px;
+}
+.app.play.large .callout {
+  width: 330px;
+}
+.app.play.large .callout p,
+.app.play.large .note p,
+.app.play.large .note .zdl,
+.app.play.large .note .rule,
+.app.play.large .note .spell .scond,
+.app.play.large .toast {
+  font-size: 20px;
+}
+.app.play.large .callout h3 {
+  font-size: 24px;
+}
+.app.play.large .callout .kind,
+.app.play.large .note .zdl dt,
+.app.play.large .lbl {
+  font-size: 14px;
+}
+.app.play.large .note .zdl {
+  grid-template-columns: 72px 1fr;
+}
+.app.play.large .btn,
+.app.play.large .chip {
+  font-size: 18px;
+}
+.app.play.large .btn {
+  min-height: 52px;
+}
+.app.play.large .zargon-btn {
+  font-size: 24px;
+}
+.app.play.large .zargon-btn small {
+  font-size: 18px;
+}
+.app.play.large .roster li button {
+  min-height: 56px;
+  grid-template-columns: 34px 1fr auto;
+}
+.app.play.large .veil.light .note {
+  width: 480px;
+  margin: -60px 0 0 140px;
+}
+/* key numbers: a small label over a 32 px number */
+.statgrid {
+  display: flex;
+  gap: 4px 16px;
+  flex-wrap: wrap;
+  margin: 4px 0 10px;
+}
+.statgrid dt {
+  font: 700 14px 'Bonum';
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.statgrid dd {
+  margin: 0;
+  font: 700 32px/1.1 'Bonum';
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }

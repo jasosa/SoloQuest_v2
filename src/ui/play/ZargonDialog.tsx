@@ -2,6 +2,8 @@ import type { GameEvent } from '../../engine/game/events';
 import type { MonsterView } from '../../engine/game/view';
 import type { Order } from '../../engine/zargon';
 import { NoteCard } from '../shared/NoteCard';
+import { StatGrid } from '../shared/StatGrid';
+import { useLargePrint } from '../shared/largePrint';
 import { leftLabel, tieText, type TurnSequence } from './zargonView';
 import { t } from '../../i18n/t';
 
@@ -25,6 +27,7 @@ export interface ZargonDialogProps {
  * engine and sends MONSTER_DONE, SPELL_CAST, SPELL_FAILED and ZARGON_TURN_END.
  */
 export function ZargonDialog(p: ZargonDialogProps) {
+  const large = useLargePrint();
   const back = (
     <button className="btn alt" onClick={p.onClose}>
       {t('play.ZargonDialog.backToTheMap', 'Back to the map')}
@@ -116,7 +119,18 @@ export function ZargonDialog(p: ZargonDialogProps) {
       title={o.name}
       onClose={p.onClose}
     >
-      {view && (
+      {view && large && (
+        <StatGrid
+          items={[
+            { label: t('play.ZargonDialog.statMove', 'Move'), value: view.stats.move },
+            { label: t('play.ZargonDialog.statAtt', 'Att'), value: view.stats.att },
+            { label: t('play.ZargonDialog.statDef', 'Def'), value: view.stats.def },
+            { label: t('play.ZargonDialog.statBody', 'Body'), value: view.stats.body },
+            { label: t('play.ZargonDialog.statMind', 'Mind'), value: view.stats.mind },
+          ]}
+        />
+      )}
+      {view && !large && (
         <p className="stats">
           {t(
             'play.ZargonDialog.moveAttDefBody',
