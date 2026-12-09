@@ -47,6 +47,10 @@ Owner goal (2026-12-09): the app people choose to play HeroQuest solo or co-op. 
 - Performance budget (first load, board redraw on a mid tablet), PWA install and update flow, versioned saves.
 - Release notes text, app icon set, a Home page that shows v3 and a link to v2.
 
+### Note for ui-dev: link to v2
+
+The Home page has no footer yet, so the link "Previous version (v2)" is more than a one-line change (footer markup, CSS, `t()` key). Add a plain link to `import.meta.env.BASE_URL + 'v2/'` (a normal `<a>`, full page load, not the router). v2 is built into `dist/v2/` by `npm run build:all`; see `docs/RELEASING.md`.
+
 ## Order and gates
 
 A, then B, then C; D tasks are picked up inside each. Each milestone ends with: verify green, e2e green, rules-referee pass, owner review on the tablet. Work is split into tasks in `docs/BACKLOG.md` under a new "V3" heading and routed to `ui-dev`, `engine-dev`, `quest-encoder`, `reviewer` and `rules-referee`.
