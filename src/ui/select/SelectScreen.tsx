@@ -21,6 +21,8 @@ import { inActiveLanguage } from '../../i18n/runtime';
 import { CORE_PACK } from '../../engine/pack/registry';
 import { packLabel, packOfQuest, packs } from '../packs';
 import { t } from '../../i18n/t';
+import { FirstQuestGuide } from '../editor/FirstQuestGuide';
+import { downloadText, questFile } from '../editor/questCheck';
 import { CampaignOverview } from './CampaignOverview';
 import { QuestStart } from './QuestStart';
 import { type Playable, type StartChoice } from './parts';
@@ -37,6 +39,7 @@ export type Route =
   | { page: 'home' }
   | { page: 'settings' }
   | { page: 'collection' }
+  | { page: 'guide' }
   | { page: 'singlePacks' }
   | { page: 'singleQuests'; pack: string }
   /** A quest played alone: choose the heroes. `key` is the quest id. */
@@ -93,6 +96,14 @@ function downloadForPublishing(edited: Level, bundledId: string): void {
   } catch {
     /* nothing to do: the browser blocked the download */
   }
+}
+
+/** A quest of your own as one file, from the saved copy (all maps of a double quest). */
+async function exportOwn(id: string, store: UserQuestStore): Promise<void> {
+  const quest = await store.load(id);
+  if (!quest) return;
+  const f = questFile(quest);
+  if (f.ok) downloadText(f.name, f.text);
 }
 
 export function SelectScreen({
@@ -314,6 +325,9 @@ export function SelectScreen({
   };
 
   switch (route.page) {
+    case 'guide':
+      return <FirstQuestGuide onBack={() => go(HOME)} />;
+
     case 'collection':
       return (
         <div className="app select page">
@@ -427,6 +441,9 @@ export function SelectScreen({
             onBack={() => go(route.back)}
             onUseOriginal={() => restoreOriginal(playable)}
             onExport={() => publish(playable)}
+            {...(playable.pack === undefined && userStore
+              ? { onExportFile: () => void exportOwn(playable.key, userStore) }
+              : {})}
           />
         </div>
       );
@@ -580,6 +597,7 @@ export function SelectScreen({
             last={last}
             counts={counts}
             onCollection={() => go({ page: 'collection' })}
+            onGuide={() => go({ page: 'guide' })}
             notice={notice}
             orphans={orphans}
             onSingle={() => go({ page: 'singlePacks' })}

@@ -1,21 +1,15 @@
 import { useRef, useState } from 'react';
 import { useModal } from '../shared/useModal';
 import { useStore } from 'zustand';
-import { emptyQuest, exportQuest, exportQuestChecked, importQuest } from '../../engine/editor';
+import { emptyQuest, exportQuest, importQuest } from '../../engine/editor';
 import type { Issue } from '../../engine/editor';
 import type { Quest } from '../../engine/quest/schema';
 import type { EditorStore } from './editorStore';
 import { t } from '../../i18n/t';
+import { QuestCheckDialog } from './QuestCheckDialog';
+import { checkText, downloadText, questFile, type QuestFileReport } from './questCheck';
 
-/** `The Cellar!` becomes `the-cellar`. Never empty. */
-export function titleSlug(title: string): string {
-  const s = title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60);
-  return s === '' ? 'quest' : s;
-}
+export { titleSlug } from './questCheck';
 
 /** True when the draft is still the blank quest the editor made (nothing to lose). */
 export function isBlank(quest: Quest): boolean {
@@ -23,20 +17,9 @@ export function isBlank(quest: Quest): boolean {
   return exportQuest(blank) === exportQuest(quest);
 }
 
-function download(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 export function exportDraft(store: EditorStore) {
   const { canon: quest, say } = store.getState();
-  const r = exportQuestChecked(quest);
+  const r = questFile(quest);
   if (!r.ok) {
     say(
       t(
@@ -47,19 +30,12 @@ export function exportDraft(store: EditorStore) {
     );
     return;
   }
-  const name = `${titleSlug(quest.title)}.hqquest.json`;
-  download(name, r.text);
-  const w = r.warnings.length;
-  say(
-    t('editor.QuestFile.exported', 'Exported {name}.{v1}', {
-      name,
-      v1: w > 0 ? ` ${w} ${w === 1 ? 'warning' : 'warnings'} in the file.` : '',
-    }),
-  );
+  downloadText(r.name, r.text);
+  say(t('editor.QuestFile.exported', 'Exported {name}.', { name: r.name }));
 }
 
 type Pending =
-  | { kind: 'errors'; errors: readonly string[] }
+  | { kind: 'check'; text: string; report: QuestFileReport }
   | { kind: 'confirm'; quest: Quest; notes: readonly string[]; warnings: Issue[] };
 
 function load(store: EditorStore, quest: Quest, warnings: Issue[]) {
@@ -89,14 +65,21 @@ export function ImportButton({ store }: { store: EditorStore }) {
 
   const onFile = async (file: File | undefined) => {
     if (!file) return;
-    const r = importQuest(await file.text());
+    const text = await file.text();
+    setPending({ kind: 'check', text, report: checkText(text) });
+  };
+
+  /** The Quest check was accepted: read the file and load it (asking first when the draft has work). */
+  const accept = (text: string) => {
+    const r = importQuest(text);
     if (!r.ok) {
-      setPending({ kind: 'errors', errors: r.errors });
+      setPending({ kind: 'check', text, report: checkText(text) });
       return;
     }
     const notes = r.warnings.map((w) => w.message);
     if (isBlank(s.canon)) {
       load(store, r.quest, r.warnings);
+      setPending(null);
       return;
     }
     setPending({ kind: 'confirm', quest: r.quest, notes, warnings: r.warnings });
@@ -104,7 +87,7 @@ export function ImportButton({ store }: { store: EditorStore }) {
 
   const close = () => setPending(null);
   const sheetRef = useRef<HTMLDivElement>(null);
-  useModal(sheetRef, { active: pending !== null, onEscape: close, focus: 'first' });
+  useModal(sheetRef, { active: pending?.kind === 'confirm', onEscape: close, focus: 'first' });
 
   return (
     <>
@@ -122,76 +105,73 @@ export function ImportButton({ store }: { store: EditorStore }) {
           e.target.value = '';
         }}
       />
-      {pending && (
+      {pending?.kind === 'check' && (
+        <QuestCheckDialog
+          report={pending.report}
+          onImport={() => accept(pending.text)}
+          onClose={close}
+        />
+      )}
+      {pending?.kind === 'confirm' && (
         <div className="veil ed-sheet-wrap">
           <div
             className="ed-sheet"
             ref={sheetRef}
             role="dialog"
             aria-modal="true"
-            aria-label={
-              pending.kind === 'errors'
-                ? t('editor.QuestFile.theFileCouldNot', 'The file could not be used')
-                : t('editor.QuestFile.replaceTheDraft', 'Replace the draft')
-            }
+            aria-label={t('editor.QuestFile.replaceTheDraft', 'Replace the draft')}
           >
-            {pending.kind === 'errors' ? (
-              <>
-                <h2>{t('editor.QuestFile.theFileCouldNot', 'The file could not be used')}</h2>
+            <>
+              <h2>{t('editor.QuestFile.replaceYourDraft', 'Replace your draft?')}</h2>
+              <p>
+                {t(
+                  'editor.QuestFile.theFileHolds',
+                  'The file holds “{title}”. It will replace the quest you are editing. Undo brings your draft back.',
+                  { title: pending.quest.title },
+                )}
+              </p>
+              {pending.notes.length > 0 && (
                 <ul>
-                  {pending.errors.slice(0, 12).map((e, i) => (
-                    <li key={i}>{e}</li>
+                  {pending.notes.map((n, i) => (
+                    <li key={i}>{n}</li>
                   ))}
                 </ul>
-                {pending.errors.length > 12 && (
-                  <p>
-                    {t('editor.QuestFile.andMore', 'And {v1} more.', {
-                      v1: pending.errors.length - 12,
-                    })}
-                  </p>
-                )}
-                <div className="ed-sheet-actions">
-                  <button className="btn" onClick={close}>
-                    {t('editor.QuestFile.close', 'Close')}
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <h2>{t('editor.QuestFile.replaceYourDraft', 'Replace your draft?')}</h2>
-                <p>
-                  {t(
-                    'editor.QuestFile.theFileHolds',
-                    'The file holds “{title}”. It will replace the quest you are editing. Undo brings your draft back.',
-                    { title: pending.quest.title },
-                  )}
-                </p>
-                {pending.notes.length > 0 && (
-                  <ul>
-                    {pending.notes.map((n, i) => (
-                      <li key={i}>{n}</li>
-                    ))}
-                  </ul>
-                )}
-                <div className="ed-sheet-actions">
-                  <button
-                    className="btn"
-                    onClick={() => {
-                      load(store, pending.quest, pending.warnings);
-                      close();
-                    }}
-                  >
-                    {t('editor.QuestFile.replaceTheDraft', 'Replace the draft')}
-                  </button>
-                  <button className="btn alt" onClick={close}>
-                    {t('editor.QuestFile.keepMyDraft', 'Keep my draft')}
-                  </button>
-                </div>
-              </>
-            )}
+              )}
+              <div className="ed-sheet-actions">
+                <button
+                  className="btn"
+                  onClick={() => {
+                    load(store, pending.quest, pending.warnings);
+                    close();
+                  }}
+                >
+                  {t('editor.QuestFile.replaceTheDraft', 'Replace the draft')}
+                </button>
+                <button className="btn alt" onClick={close}>
+                  {t('editor.QuestFile.keepMyDraft', 'Keep my draft')}
+                </button>
+              </div>
+            </>
           </div>
         </div>
       )}
+    </>
+  );
+}
+
+/** Header button: the Quest check of the open draft. Read only. */
+export function CheckButton({ store }: { store: EditorStore }) {
+  const [report, setReport] = useState<QuestFileReport | null>(null);
+  return (
+    <>
+      <button
+        className="chip"
+        data-testid="quest-check"
+        onClick={() => setReport(checkText(exportQuest(store.getState().canon)))}
+      >
+        {t('editor.QuestFile.questCheck', 'Quest check')}
+      </button>
+      {report && <QuestCheckDialog report={report} onClose={() => setReport(null)} />}
     </>
   );
 }

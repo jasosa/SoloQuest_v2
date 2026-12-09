@@ -396,6 +396,13 @@ All the texts of the application can be translated or modified with a tool, for 
 - [x] V3-I: `formatVersion` in the quest schema, `migrateQuest` with a `MIGRATIONS` table (`src/engine/quest/migrate.ts`)
 - [x] V3-J: `checkQuestFile(rawJson)`: `{ ok, errors, warnings }` with plain messages, paths and element ids (`src/engine/quest/checkFile.ts`)
 
+### V3-C: open quest platform (ui-dev)
+
+- [x] Export a quest as one `.hqquest.json` file (My quests page, editor start rows, editor header) and import from the editor start and header; every import runs `checkQuestFile` first
+- [x] Quest check dialog (`QuestCheckDialog`): errors block, warnings and "No problems found" offer Import; editor header "Quest check" button for the open draft
+- [x] "Also open secret doors" toggle on the `openAllDoors` action form
+- [x] "Make your first quest" guide (six steps) from Home and the editor start; `tests/e2e/questFiles.spec.ts`
+
 ### V3-A: table-first audit and fixes (ui-dev)
 
 - [x] Audit of the play flows (`docs/V3_AUDIT.md`), cheap fixes: no "has no special action" line under "No actions", the selection ring stops pulsing after three beats

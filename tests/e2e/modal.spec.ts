@@ -148,7 +148,7 @@ test.describe('quest editor keys', () => {
       mimeType: 'application/json',
       buffer: Buffer.from('{ nope'),
     });
-    const sheet = page.getByRole('dialog', { name: 'The file could not be used' });
+    const sheet = page.getByRole('dialog', { name: 'Quest check' });
     await expect(sheet).toBeVisible();
     await page.keyboard.press('Delete'); // the dialog is open: this must not delete the table
     await expect(piece).toHaveCount(1);
