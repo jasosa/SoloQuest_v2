@@ -55,6 +55,8 @@ import { StatGrid } from '../shared/StatGrid';
 import { revealSummary } from './revealSummary';
 import { QuestSettingsCard } from '../shared/QuestSettingsCard';
 import { ForThisQuest } from './ForThisQuest';
+import { DetailsRow } from './DetailsRow';
+import { doorDetails, furnitureDetails, monsterDetails, trapDetails } from './elementDetails';
 import { abilityLine, monsterTip } from './monsterTip';
 import { useFitMode } from '../FitToScreen';
 import { QuestSheet } from './QuestSheet';
@@ -346,6 +348,9 @@ export function PlayScreen({
       />
     );
   };
+  /** Labels of the buttons an element offers now (for its Details row). */
+  const buttonLabels = (kind: NoteTarget['kind'], id: string) =>
+    elementQuest(level, state, kind, id).buttons.map((b) => b.label);
   /** Only the buttons of an element, not the notes already read. */
   const forQuestButtons = (kind: NoteTarget['kind'], id: string) => (
     <ForThisQuest
@@ -539,6 +544,10 @@ export function PlayScreen({
           >
             {t('play.PlayScreen.openTheDoor', 'Open the door')}
           </button>
+          <DetailsRow
+            key={sel.id}
+            details={doorDetails({ both, magic, buttons: buttonLabels('door', sel.id) })}
+          />
           {forQuest('door', sel.id)}
         </MarginNote>
       );
@@ -704,6 +713,7 @@ export function PlayScreen({
       const terrain = boardTilesInArea(level, state, sel.room).filter(
         (t) => BOARD_TILES[t.type].terrain,
       );
+      const fdef = level.quest.furniture.find((f) => f.id === sel.furnitureId);
       const fv = sel.furnitureId ? elementQuest(level, state, 'furniture', sel.furnitureId) : null;
       note = sel.furniture ? (
         <MarginNote
@@ -723,6 +733,16 @@ export function PlayScreen({
             <TileRule key={t.index} tile={BOARD_TILES[t.type]} />
           ))}
           <RoomScope>{menu}</RoomScope>
+          {fdef && (
+            <DetailsRow
+              key={fdef.id}
+              details={furnitureDetails({
+                name: furnitureName(sel.furniture),
+                cells: fdef.cells,
+                buttons: buttonLabels('furniture', fdef.id),
+              })}
+            />
+          )}
           {forQuestMany([
             ...(sel.furnitureId ? [['furniture', sel.furnitureId] as const] : []),
             ['area', sel.room] as const,
@@ -805,6 +825,14 @@ export function PlayScreen({
           </>
         )}
         {lookButton(sel.at)}
+        <DetailsRow
+          key={`${sel.at[0]},${sel.at[1]}`}
+          details={{
+            what: t('play.PlayScreen.squareWithANote', 'Square with a note'),
+            facts: [],
+            buttons: buttonLabels('square', `${sel.at[0]},${sel.at[1]}`),
+          }}
+        />
         {forQuest('square', `${sel.at[0]},${sel.at[1]}`)}
       </MarginNote>
     );
@@ -851,6 +879,14 @@ export function PlayScreen({
               onStep={() => spring({ type: 'TRAP_STEP', trap: tv.id })}
             />
             {lookButton(tv.cell)}
+            <DetailsRow
+              key={tv.id}
+              details={trapDetails({
+                trap: tv,
+                kindName: tv.kind ? TRAP_NAMES[tv.kind] : undefined,
+                buttons: buttonLabels('trap', tv.id),
+              })}
+            />
             {forQuest('trap', tv.id)}
           </MarginNote>
         );
@@ -924,6 +960,14 @@ export function PlayScreen({
               setSel({ kind: 'trap', id: found.id });
               setStep({ t: 'who' });
             }}
+          />
+          <DetailsRow
+            key={cv.id}
+            details={furnitureDetails({
+              name: furnitureName('chest'),
+              cells: cv.cells,
+              buttons: buttonLabels('furniture', cv.id),
+            })}
           />
           {/* the same room scope as any furniture: searching the room from the chest */}
           <RoomScope>
@@ -1095,6 +1139,14 @@ export function PlayScreen({
             </button>
           )}
           {c && lookButton(c)}
+          <DetailsRow
+            key={m.id}
+            details={monsterDetails({
+              m,
+              code: codes.get(m.id) ?? m.id,
+              buttons: buttonLabels('monster', m.id),
+            })}
+          />
           {forQuest('monster', m.id)}
         </MarginNote>
       );

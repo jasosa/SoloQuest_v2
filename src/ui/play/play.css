@@ -1134,3 +1134,29 @@ header .goalline b {
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------- Details row of a margin note (decision 127) ---------- */
+.dt {
+  margin-top: 12px;
+}
+.dt .btn {
+  min-height: 44px;
+  width: 100%;
+}
+.dt-body {
+  border-top: 1px solid var(--rock-line);
+  margin-top: 8px;
+  padding-top: 6px;
+}
+.dt-what {
+  margin: 0 0 4px;
+  font-weight: 700;
+}
+.dt-fact {
+  margin: 2px 0;
+  font-size: 14.5px;
+  color: var(--muted);
+}
+.app.play.large .dt-fact {
+  font-size: 20px;
+}
