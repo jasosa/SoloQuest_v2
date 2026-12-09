@@ -15,6 +15,7 @@ One JSON file per quest. Validated by the Zod schema in `src/engine/quest/schema
 ```jsonc
 {
   "schemaVersion": 1,
+  "formatVersion": 1, // optional, 1 when left out
   "id": "q01-the-trial",
   "number": 1,
   "title": "The Trial",
@@ -102,6 +103,16 @@ Monster behavior fields (all editable in the Monsters tab): `state` (`active`, `
 
 Searching here is not possible (decision 111): give the note the effect `{ "type": "blockSearch" }` (a direct effect of a `treasureSearch` note, not in an answer, not together with `consumesTreasure`). The note is shown, no treasure card is drawn, no chest trap springs, and the search is NOT recorded: the hero keeps the action and may search elsewhere. Only the blocking notes fire for that search (other notes of the trigger wait). A search with `consumesTreasure` is different: it is used up.
 
+### Format version
+
+`formatVersion` is an optional whole number, the shape of the file. A file without it is version 1, so every bundled quest and every quest saved on a device still loads. `schemaVersion` stays `1` and is the Zod schema; `formatVersion` is the number that creators and migrations use.
+
+`migrateQuest(raw)` in `src/engine/quest/migrate.ts` runs before the schema on every load. It runs `MIGRATIONS[n]` (version n file to version n + 1) for each step up to `FORMAT_VERSION`, then the same-version cleanups. A file with a version newer than the app is refused with "This quest file is format version N. This app reads up to version M. Update the app to open it." To change the shape: raise `FORMAT_VERSION` in `schema.ts`, add a step to `MIGRATIONS`, add a test.
+
+### Checking a file
+
+`checkQuestFile(rawJson)` in `src/engine/quest/checkFile.ts` takes JSON text or parsed data and returns `{ ok, errors, warnings }`. Each item has a plain `message`, the JSON `path` (for example `doors[2]`, `$` for the whole file) and the `element` id when there is one. It never throws. It runs `migrateQuest`, the schema, then the validator checks (doors on real edges, letters without notes, start area and the rest). A file that fails the version or shape step reports only that.
+
 ### Endings (optional)
 
 `endings` lists extra ways to end the quest, for example when an NPC dies. Each has a unique `id`, a short paraphrased `label` and an optional `text`. The End the Quest list offers them next to "Left by the stairs" and "All heroes fell". Picking one sends `END_QUEST` with `outcome: "ending"` and `ending: <id>`. The end screen shows the label and text, counts as not won, and shows no reward. Nothing in notes refers to endings.
@@ -157,7 +168,7 @@ An objective `done` may be `{ "when": [conditions] }`: done when all hold, check
 | `showText`                 | `text`, `title?`                                                                                                                                                                             |
 | `revealArea`               | `area` (rooms only, never `C`)                                                                                                                                                               |
 | `revealAll`                |                                                                                                                                                                                              | (Q2 alarm: all monsters, doors, furniture) |
-| `openAllDoors`             |                                                                                                                                                                                              |
+| `openAllDoors`             | `includeSecret?` (also opens secret doors that are found or seen, and makes them known; decision 128. Q2 alarm)                                                                              |
 | `placeMonster`             | `monster` (an id with `hidden: true`), `cell?`                                                                                                                                               |
 | `setMonsterState`          | `monster`, `state`: `active`/`dormant`/`stone`/`away`, `turns?` (`away` is like dormant but nothing is drawn: a monster that escaped)                                                        |
 | `addSecretDoor`            | `door` (reveal a secret door from `secretDoors`)                                                                                                                                             |

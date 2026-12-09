@@ -225,6 +225,11 @@ describe('quest 2: the alarm', () => {
     for (const k of r.state.seenCells) expect(level.rock.has(k)).toBe(false);
   });
 
+  it('opens the secret door too, found before the alarm (decision 128)', () => {
+    expect(before.seenDoors.has('s1')).toBe(true);
+    expect(r.state.openDoors.has('s1')).toBe(true);
+  });
+
   it('opens all normal doors', () => {
     for (const d of quest.doors) expect(r.state.openDoors.has(d.id)).toBe(true);
   });

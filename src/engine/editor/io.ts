@@ -17,6 +17,7 @@ export const MAX_QUEST_FILE_CHARS = 2_000_000;
 
 const TOP_KEYS = [
   'schemaVersion',
+  'formatVersion',
   'id',
   'number',
   'pack',

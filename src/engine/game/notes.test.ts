@@ -189,6 +189,65 @@ describe('Q2 style alarm: doorOpened -> revealAll, openAllDoors, spawnNpc', () =
   });
 });
 
+describe('openAllDoors with includeSecret (decision 128)', () => {
+  // s1 sits between R17 (8,17) and R18 (9,17). `onlyD1` keeps R17 and R18 out of sight.
+  const D1 = { id: 'd1', a: [3, 17], b: [3, 18] };
+  const withNotes = (includeSecret: boolean, reveal: boolean, onlyD1 = false) =>
+    lvOf({
+      ...(onlyD1 ? { doors: [D1] } : {}),
+      notes: [
+        {
+          id: 'all',
+          trigger: { type: 'manual', label: 'All doors' },
+          effects: [
+            ...(reveal ? [{ type: 'revealAll' } as const] : []),
+            { type: 'openAllDoors', includeSecret },
+          ],
+        },
+        {
+          id: 'find',
+          trigger: { type: 'manual', label: 'Find it' },
+          effects: [{ type: 'addSecretDoor', door: 's1' }],
+        },
+      ],
+    });
+  const fire = (lv: ReturnType<typeof withNotes>, ...before: GameEvent[]) =>
+    reduce(lv, replay(lv, SEED, before), manual('all'));
+
+  it('opens a secret door whose squares are seen, and makes it known now', () => {
+    const lv = withNotes(true, true);
+    const start = replay(lv, SEED, []);
+    expect(start.seenDoors.has('s1')).toBe(false); // not known before the effect
+    const r = fire(lv);
+    expect(r.state.openDoors.has('s1')).toBe(true);
+    expect(r.state.seenDoors.has('s1')).toBe(true);
+    expect(r.prompts.find((p) => p.kind === 'doorsOpened')).toMatchObject({
+      doors: expect.arrayContaining(['s1']),
+    });
+  });
+
+  it('leaves a secret door alone when neither side was seen and it was not found', () => {
+    const r = fire(withNotes(true, false, true));
+    expect(r.state.seenCells.has('8,17')).toBe(false);
+    expect(r.state.openDoors.has('s1')).toBe(false);
+    expect(r.state.seenDoors.has('s1')).toBe(false);
+  });
+
+  it('opens a secret door that was already found', () => {
+    const lv = withNotes(true, false, true);
+    const found = replay(lv, SEED, [manual('find')]);
+    expect(found.seenDoors.has('s1')).toBe(true);
+    const r = reduce(lv, found, manual('all'));
+    expect(r.state.openDoors.has('s1')).toBe(true);
+  });
+
+  it('keeps secret doors shut without the option', () => {
+    const r = fire(withNotes(false, true));
+    expect(r.state.openDoors.has('s1')).toBe(false);
+    expect(r.state.seenDoors.has('s1')).toBe(false);
+  });
+});
+
 describe('Q5 style gargoyle: a dormant statue until the next door opens (decision 28)', () => {
   const lv = lvOf({
     monsters: [
