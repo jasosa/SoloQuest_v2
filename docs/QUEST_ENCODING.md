@@ -95,6 +95,5 @@ Where each map sits is in the table `tools/quest-import/fh-maps.ts` (PDF, page, 
 
 Raised by the rules-referee audit. Nothing changed; the owner decides.
 
-1. [proposal] Q2 alarm: the note uses `openAllDoors`, so every door on the board stands open for the rest of the quest. Check that this is what the book means by the alarm, and whether the secret door s1 at (8,12)/(8,13) should stay hidden.
-2. [proposal] Q4 chest room: the book does not say what a treasure or secret door search in the chest room does. Decide whether searching there should draw a card or say nothing.
-3. [proposal] Q5 throne at (4,7): after the key slides it aside, the throne is still drawn on its square. `replaceFurnitureWithDoor` would remove it but also opens s1 at once and reveals R08, which the book does not say. A plain "remove furniture" effect is missing.
+1. [proposal] Q4 chest room: the book does not say what a treasure or secret door search in the chest room does. Decide whether searching there should draw a card or say nothing.
+2. [proposal] Q5 throne at (4,7): after the key slides it aside, the throne is still drawn on its square. `replaceFurnitureWithDoor` would remove it but also opens s1 at once and reveals R08, which the book does not say. A plain "remove furniture" effect is missing.

@@ -392,6 +392,10 @@ All the texts of the application can be translated or modified with a tool, for 
 - [x] V3-F: `questRecap(root, state)` in `src/engine/game/questRecap.ts`: rooms entered, monsters slain by type, secret doors found, treasure rooms searched, notes read, turns, heroes died, objectives (only found or tracked facts)
 - [x] V3-G: ending recap on the end card (`recapLines`, plain fact lines, zero lines left out, objectives below); unit test and `endflow.spec.ts`
 
+- [x] V3-H: `openAllDoors` option `includeSecret` (decision 128); Q2 alarm opens and reveals s1
+- [x] V3-I: `formatVersion` in the quest schema, `migrateQuest` with a `MIGRATIONS` table (`src/engine/quest/migrate.ts`)
+- [x] V3-J: `checkQuestFile(rawJson)`: `{ ok, errors, warnings }` with plain messages, paths and element ids (`src/engine/quest/checkFile.ts`)
+
 ### V3-A: table-first audit and fixes (ui-dev)
 
 - [x] Audit of the play flows (`docs/V3_AUDIT.md`), cheap fixes: no "has no special action" line under "No actions", the selection ring stops pulsing after three beats

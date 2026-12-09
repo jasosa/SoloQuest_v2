@@ -429,7 +429,14 @@ function runEffect(ctx: Ctx, note: Note, e: Effect): void {
       const opened: string[] = [];
       const cells: CellKey[] = [];
       for (const door of level.doors.values()) {
-        if (door.kind !== 'normal' || d.openDoors.has(door.id)) continue;
+        if (d.openDoors.has(door.id)) continue;
+        if (door.kind === 'secret') {
+          // Decision 128: with `includeSecret`, a secret door that is found, or has a side the heroes
+          // have seen, opens too and becomes known now. Never before the effect runs.
+          if (!e.includeSecret) continue;
+          const sides = [door.a, door.b].some((c) => d.seenCells.has(keyOf(c)));
+          if (!d.seenDoors.has(door.id) && !sides) continue;
+        } else if (door.kind !== 'normal') continue;
         // a door that was removed, or still waits for its flag, is not on the map
         if (!doorMayShow(door, d)) continue;
         d.openDoors.add(door.id);

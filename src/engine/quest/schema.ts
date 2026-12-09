@@ -11,6 +11,11 @@ import { TRAP_KIND_NAMES } from '../data/trapKinds';
 import { PROFILES, RULE_KEYS } from '../zargon/weights';
 
 export const SCHEMA_VERSION = 1;
+/**
+ * Version of the quest file shape (a number a creator can read). A file without it is version 1.
+ * `migrateQuest` upgrades older files; a newer file is refused. See QUEST_FORMAT.md.
+ */
+export const FORMAT_VERSION = 1;
 
 /** Where a library item comes from (decision 76). Core items are official; the rest is fan-made. */
 export const ORIGINS = ['official', 'fan-made'] as const;
@@ -416,7 +421,7 @@ type EffectBody =
   | { type: 'showText'; text: string; title?: string | undefined }
   | { type: 'revealArea'; area: string }
   | { type: 'revealAll' }
-  | { type: 'openAllDoors' }
+  | { type: 'openAllDoors'; includeSecret?: boolean | undefined }
   | { type: 'placeMonster'; monster: string; cell?: [number, number] | undefined }
   | {
       type: 'setMonsterState';
@@ -452,7 +457,11 @@ const EffectSchema: z.ZodType<Effect> = z.lazy(() =>
     }),
     z.strictObject({ id: textId, type: z.literal('revealArea'), area: areaId }),
     z.strictObject({ id: textId, type: z.literal('revealAll') }),
-    z.strictObject({ id: textId, type: z.literal('openAllDoors') }),
+    z.strictObject({
+      id: textId,
+      type: z.literal('openAllDoors'),
+      includeSecret: z.boolean().optional(),
+    }),
     z.strictObject({
       id: textId,
       type: z.literal('placeMonster'),
@@ -714,6 +723,8 @@ const LinkSchema = z.strictObject({ id, a: LinkEndSchema, b: LinkEndSchema });
 
 export const QuestSchema = z.strictObject({
   schemaVersion: z.literal(SCHEMA_VERSION),
+  /** Shape of the file, 1 when left out. `migrateQuest` fills it in on load. */
+  formatVersion: z.number().int().min(1).max(FORMAT_VERSION).optional(),
   id: nonEmpty,
   /** 1 to 14 in the core book; a pack may have a quest 0 (an online prelude). */
   number: z.number().int().min(0),
