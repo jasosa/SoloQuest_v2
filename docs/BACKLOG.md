@@ -387,3 +387,11 @@ All the texts of the application can be translated or modified with a tool, for 
 - [x] V3-A: `revealDiff(level, prev, next)` in `src/engine/game/playerView.ts`: what the last event made visible (new squares, monsters by type, furniture, doors, "?" traps, notes), for the "what changed" strip
 - [x] V3-B: spoiler test for every bundled quest (`src/content/quests/spoiler.test.ts`) and the `playerView(level, state)` selector the UI can adopt
 - [x] V3-C: "Quest rule modules" section in `docs/QUEST_FORMAT.md`
+
+### V3-A: table-first audit and fixes (ui-dev)
+
+- [x] Audit of the play flows (`docs/V3_AUDIT.md`), cheap fixes: no "has no special action" line under "No actions", the selection ring stops pulsing after three beats
+- [x] Large print quest setting (per device, off by default): 20 px text, 32 px key numbers in Zargon cards and monster notes (`tests/e2e/largeprint.spec.ts`)
+- [x] Eyes on the board: a soft wash on the squares of the last reveal, still with reduced motion
+- [x] Slot for the "what changed" line, behind the adapter `src/ui/play/revealSummary.ts` (built from `revealDiff`)
+- [x] `revealSummary.ts` uses `revealDiff` (monsters, furniture, doors)

@@ -30,6 +30,7 @@ import { promptToasts } from '../play/promptToasts';
 import { newRuleHints } from '../../engine/game/ruleHints';
 import { newTiles, putTilesText } from '../../engine/game/tiles';
 import { getQuestSettings } from '../settings';
+import { revealDiff, type RevealDiff } from '../../engine/game/playerView';
 import { t } from '../../i18n/t';
 import { errorText } from '../play/errorTexts';
 
@@ -42,6 +43,8 @@ export interface Fx {
   readonly cells: ReadonlySet<CellKey>;
   /** Monsters seen for the first time by this event, in quest order. */
   readonly freshMonsters: readonly string[];
+  /** What the event made visible, for the "what changed" line (engine `revealDiff`). */
+  readonly diff: RevealDiff;
 }
 
 export interface Toast {
@@ -186,13 +189,25 @@ export function createGameStore(init: GameStoreInit): GameStore {
             for (const b of level.blocks)
               if (state.seenBlocks.has(b.id) && !before.seenBlocks.has(b.id))
                 for (const c of b.cells) cells.add(keyOf(c));
-            fx = { id: ++counter, origin: p.origin, cells, freshMonsters };
+            fx = {
+              id: ++counter,
+              origin: p.origin,
+              cells,
+              freshMonsters,
+              diff: revealDiff(root, before, state),
+            };
           } else if (p.kind === 'nothingNew')
             toast = toastOf(t('store.nothingNew', 'Nothing new here.'));
         }
         // A monster that woke or was placed by a note stamps in even with no reveal.
         if (!fx && freshMonsters.length > 0)
-          fx = { id: ++counter, origin: [0, 0], cells: new Set(), freshMonsters };
+          fx = {
+            id: ++counter,
+            origin: [0, 0],
+            cells: new Set(),
+            freshMonsters,
+            diff: revealDiff(root, before, state),
+          };
         const lines = promptToasts(prompts);
         if (lines.length > 0) toast = toastOf(lines.join(' '));
         if (event.type === 'MONSTER_KILL')

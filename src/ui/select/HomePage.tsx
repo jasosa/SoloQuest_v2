@@ -217,6 +217,11 @@ export function HomePage({
             </button>
           </p>
         ))}
+        <p className="hint home-prev">
+          <a data-testid="home-v2" href={import.meta.env.BASE_URL + 'v2/'}>
+            {t('select.previousVersion', 'Previous version (v2)')}
+          </a>
+        </p>
       </main>
     </>
   );

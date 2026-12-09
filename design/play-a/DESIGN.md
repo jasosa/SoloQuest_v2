@@ -760,3 +760,11 @@ Three more ways to show the team as coins. They reuse the shared rules above: th
 5. Companions in the tie list: left out here because the app does not track them. Right?
 
 **Answers taken for E (the owner did not answer; change them on request).** 1: a strip left aligned at the top is enough. 2: the 28 px shift is fine and the squares stay at 34 px. 3: no names under the coins. 4: the tie list coin row is not part of the team strip task. 5: companions are not in tie lists.
+
+## Large print and eyes on the board (V3-A)
+
+**Large print** is a quest setting, kept on this device, off by default. It is a switch row in Options ("Large print", same `.switch-row` as the others, same card). It sets `.app.play.large` and a context for notes that size themselves. Body text and note text are 20 px; the labels (small caps) 14 px; buttons 18 px with a 52 px minimum height. Key numbers are 32 px Bonum in `.statgrid` (small caps label over the number: Move, Att, Def, Body, Mind), in Zargon's card and in the monster margin note. The margin note is 330 px wide (252 px normally), the Zargon card 480 px. The play screen still fits 1194 x 834 with no page scroll; targets stay at 44 px or more. No new colors or fonts.
+
+**Eyes on the board.** Nothing on the screen moves while no popup is open, except the board. The selection ring pulses three times, then stays still. After a reveal the new squares get a soft ink wash (ink at 22 percent opacity, fades out in 2.4 s, starts after the 650 ms ink spread). With reduced motion the ink spread is off and the wash stays, still, at 10 percent until the next event.
+
+**What changed strip.** One line in the right column above "Wandering monster", with a 3 px ink bar on the left: "Revealed: 2 Orcs". It names what the last event showed, in plain words, and stays until the next event. It is built by `src/ui/play/revealSummary.ts` from the engine's `revealDiff` (carried in `fx.diff`): monsters, furniture and doors, e.g. "Revealed: 2 Orcs, a bookcase, a door". Traps and notes are not named. It is not drawn when there is nothing to say. Home has a quiet muted link "Previous version (v2)" under the cards.
