@@ -105,7 +105,7 @@ Searching here is not possible (decision 111): give the note the effect `{ "type
 
 ### Format version
 
-`formatVersion` is an optional whole number, the shape of the file. A file without it is version 1, so every bundled quest and every quest saved on a device still loads. `schemaVersion` stays `1` and is the Zod schema; `formatVersion` is the number that creators and migrations use.
+`formatVersion` is an optional whole number, the shape of the file. A file without it is version 1, so every bundled quest and every quest saved on a device still loads. Exported quest files (`exportQuest`) always carry the current `formatVersion`; the bundled quest JSON files stay unstamped. Import and Quest check accept both. `schemaVersion` stays `1` and is the Zod schema; `formatVersion` is the number that creators and migrations use.
 
 `migrateQuest(raw)` in `src/engine/quest/migrate.ts` runs before the schema on every load. It runs `MIGRATIONS[n]` (version n file to version n + 1) for each step up to `FORMAT_VERSION`, then the same-version cleanups. A file with a version newer than the app is refused with "This quest file is format version N. This app reads up to version M. Update the app to open it." To change the shape: raise `FORMAT_VERSION` in `schema.ts`, add a step to `MIGRATIONS`, add a test.
 

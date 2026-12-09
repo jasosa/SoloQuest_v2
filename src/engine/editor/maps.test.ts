@@ -5,7 +5,7 @@ import { board } from '../board/board';
 import { applyCoreFile, parseCoreFile } from '../data/coreFile';
 import { parseQuest } from '../quest/loader';
 import { testMapsQuest } from '../quest/testMaps';
-import type { Quest } from '../quest/schema';
+import { FORMAT_VERSION, type Quest } from '../quest/schema';
 import { validateQuestIssues } from '../quest/validate';
 import { exportQuest, importQuest } from './io';
 import { addAreaMerge, removeAreaMerge } from './merges';
@@ -228,6 +228,7 @@ describe('the bundled double quest in the editor model', () => {
   it('round trips through export and import unchanged', () => {
     const back = importQuest(exportQuest(q));
     expect(back.ok).toBe(true);
-    if (back.ok) expect(back.quest).toEqual({ ...q, status: 'draft' });
+    if (back.ok)
+      expect(back.quest).toEqual({ ...q, formatVersion: FORMAT_VERSION, status: 'draft' });
   });
 });

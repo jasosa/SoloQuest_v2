@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { testMapsQuest } from '../quest/testMaps';
+import { FORMAT_VERSION } from '../quest/schema';
 import { exportQuest, exportQuestChecked, importQuest } from './io';
 
 describe('a multi-map quest in the editor files', () => {
@@ -27,7 +28,7 @@ describe('a multi-map quest in the editor files', () => {
     const back = importQuest(checked.text);
     expect(back.ok).toBe(true);
     if (!back.ok) return;
-    expect(back.quest).toEqual({ ...quest, status: 'draft' });
+    expect(back.quest).toEqual({ ...quest, formatVersion: FORMAT_VERSION, status: 'draft' });
     expect(exportQuest(back.quest)).toBe(checked.text);
   });
 
