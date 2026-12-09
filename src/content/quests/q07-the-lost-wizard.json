@@ -435,14 +435,40 @@
       "effects": [
         {
           "type": "showText",
-          "text": "The chest hides a poison needle trap. A hero who searches before it is disarmed loses 2 Body Points (see the trap). Inside is a flask of purple liquid that nobody can identify, so keep its nature to yourself. Whoever drinks it freezes into stone for 5 of that hero's turns: no movement, and nothing can hurt them. When the 5 turns are over the hero wakes up."
+          "text": "The chest hides a poison needle trap. A hero who searches before it is disarmed loses 2 Body Points (see the trap). Inside is a flask of purple liquid. Nobody knows what it is. A hero may keep it. When a hero drinks it, press the flask action in the Quest sheet."
         },
         {
           "type": "giveItem",
-          "text": "Flask of purple liquid (turns the drinker to stone for 5 turns, keep secret)"
+          "text": "Flask of purple liquid (unknown)"
+        },
+        {
+          "type": "setFlag",
+          "flag": "flaskFound",
+          "value": true
         }
       ],
       "consumesTreasure": true
+    },
+    {
+      "id": "n-C-drink",
+      "trigger": {
+        "type": "manual",
+        "label": "Drink the purple flask",
+        "hint": "Press it when a hero drinks the flask from chest C."
+      },
+      "when": [
+        {
+          "flag": "flaskFound",
+          "is": true
+        }
+      ],
+      "effects": [
+        {
+          "type": "showText",
+          "title": "The purple flask",
+          "text": "It tastes awful. The drinker turns into a stone statue and cannot move for 5 of that hero's turns. While stone, nothing can harm the hero. After the 5 turns the hero comes back to life."
+        }
+      ]
     },
     {
       "id": "n-D",

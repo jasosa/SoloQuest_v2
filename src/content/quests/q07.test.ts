@@ -8,6 +8,7 @@ import { statsOf } from '../../engine/data/monsters';
 import type { GameEvent } from '../../engine/game/events';
 import { lookHintCells } from '../../engine/game/hints';
 import { initialState, reduce, replay } from '../../engine/game/reducer';
+import { manualTriggers } from '../../engine/game/noteView';
 import { objectivesStatus } from '../../engine/game/view';
 import { parseQuest } from '../../engine/quest/loader';
 import { validateQuest } from '../../engine/quest/validate';
@@ -184,11 +185,27 @@ describe('quest 7: letters B, C, D', () => {
     expect(chest && 'effect' in chest ? chest.effect : '').toContain('2 Body Points');
     const text = (note('C')?.effects.find((e) => e.type === 'showText') as { text: string }).text;
     expect(text).toContain('2 Body Points');
-    expect(text).toContain('5 of that hero');
+    expect(text).not.toMatch(/stone|5 of that hero/i);
+    expect(JSON.stringify(note('C')?.effects)).not.toMatch(/stone/i);
     expect(note('C')?.trigger).toEqual({ type: 'treasureSearch', area: 'R17', first: true });
     const r = reduce(level, run(...toR17), search('R17'));
     expect(r.prompts.find((p) => p.kind === 'note')).toMatchObject({ noteId: 'n-C', letter: 'C' });
     expect(r.prompts.map((p) => p.kind)).not.toContain('drawCard');
+    expect(JSON.stringify(r.prompts)).not.toMatch(/stone/i);
+  });
+
+  it('C: the drink action shows the stone effect only when pressed, and only after the flask is found', () => {
+    const before = run(...toR17);
+    expect(manualTriggers(level, before).map((b) => b.label)).not.toContain(
+      'Drink the purple flask',
+    );
+    const found = reduce(level, before, search('R17')).state;
+    expect(found.flags['flaskFound']).toBe(true);
+    expect(manualTriggers(level, found).map((b) => b.label)).toContain('Drink the purple flask');
+    const drink = reduce(level, found, { type: 'MANUAL_TRIGGER', note: 'n-C-drink' });
+    const shown = JSON.stringify(drink.prompts);
+    expect(shown).toContain('stone statue');
+    expect(shown).toContain('5 of that hero');
   });
 
   it('D: Wardoz is a zombie; coins and papers only after he is slain, then the goal is done', () => {
