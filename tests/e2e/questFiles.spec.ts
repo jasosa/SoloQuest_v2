@@ -65,6 +65,51 @@ test.describe('quest files, Quest check and the guide', () => {
     await expect(dialog.getByTestId('check-import')).toHaveCount(0);
   });
 
+  test('a quest of your own that cannot be exported shows why', async ({ page }) => {
+    const quest = JSON.parse(q1);
+    // A door between two squares that are not next to each other: the quest builds, the export refuses.
+    quest.doors[0].a = [0, 0];
+    quest.id = 'user-ask';
+    quest.title = 'Ask';
+    await page.goto('/?editor=1');
+    await expect(page.getByRole('heading', { name: 'Quest editor' })).toBeVisible();
+    await page.evaluate(
+      (q) =>
+        new Promise<void>((resolve, reject) => {
+          const open = indexedDB.open('soloquest-user-quests');
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const db = open.result;
+            const tx = db.transaction('userQuests', 'readwrite');
+            tx.objectStore('userQuests').put({
+              id: q.id,
+              title: q.title,
+              number: q.number,
+              updatedAt: Date.now(),
+              quest: q,
+            });
+            tx.oncomplete = () => {
+              db.close();
+              resolve();
+            };
+            tx.onerror = () => reject(tx.error);
+          };
+        }),
+      quest,
+    );
+    await page.goto('/');
+    await page.getByTestId('home-single').click();
+    await page.getByTestId('pack-mine').click();
+    await page.getByRole('button', { name: /Ask/ }).first().click();
+    await page.getByRole('button', { name: 'Choose heroes' }).click();
+    await page.getByTestId('export-file').click();
+    const dialog = page.getByRole('dialog', { name: 'The quest cannot be exported' });
+    await expect(dialog.getByTestId('export-problems').locator('li').first()).toBeVisible();
+    await shot(page, 'export-problems');
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect(dialog).toHaveCount(0);
+  });
+
   test('the guide is on Home and on the editor start, at most six steps', async ({ page }) => {
     await page.goto('/');
     await page.getByTestId('home-guide').click();

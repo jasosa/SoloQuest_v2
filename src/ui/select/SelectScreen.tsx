@@ -21,6 +21,7 @@ import { inActiveLanguage } from '../../i18n/runtime';
 import { CORE_PACK } from '../../engine/pack/registry';
 import { packLabel, packOfQuest, packs } from '../packs';
 import { t } from '../../i18n/t';
+import { Dialog } from '../shared/Frame';
 import { FirstQuestGuide } from '../editor/FirstQuestGuide';
 import { downloadText, questFile } from '../editor/questCheck';
 import { CampaignOverview } from './CampaignOverview';
@@ -99,11 +100,16 @@ function downloadForPublishing(edited: Level, bundledId: string): void {
 }
 
 /** A quest of your own as one file, from the saved copy (all maps of a double quest). */
-async function exportOwn(id: string, store: UserQuestStore): Promise<void> {
+async function exportOwn(
+  id: string,
+  store: UserQuestStore,
+  onProblems: (errors: string[]) => void,
+): Promise<void> {
   const quest = await store.load(id);
   if (!quest) return;
   const f = questFile(quest);
   if (f.ok) downloadText(f.name, f.text);
+  else onProblems(f.errors);
 }
 
 export function SelectScreen({
@@ -126,6 +132,8 @@ export function SelectScreen({
   // The quests made on this device (the editor), played as they were last saved.
   const [mine, setMine] = useState<readonly Level[]>([]);
   // The quests of this device that are not approved: title by id, for the saved games that wait.
+  // Why a quest of your own could not be exported.
+  const [exportProblems, setExportProblems] = useState<readonly string[]>([]);
   const [waiting, setWaiting] = useState<ReadonlyMap<string, string>>(new Map());
   useEffect(() => {
     if (!userStore) return;
@@ -442,9 +450,26 @@ export function SelectScreen({
             onUseOriginal={() => restoreOriginal(playable)}
             onExport={() => publish(playable)}
             {...(playable.pack === undefined && userStore
-              ? { onExportFile: () => void exportOwn(playable.key, userStore) }
+              ? { onExportFile: () => void exportOwn(playable.key, userStore, setExportProblems) }
               : {})}
           />
+          {exportProblems.length > 0 && (
+            <Dialog
+              title={t('select.cannotExport', 'The quest cannot be exported')}
+              onClose={() => setExportProblems([])}
+              foot={
+                <button className="btn" onClick={() => setExportProblems([])}>
+                  {t('select.close', 'Close')}
+                </button>
+              }
+            >
+              <ul data-testid="export-problems">
+                {exportProblems.map((p, i) => (
+                  <li key={i}>{p}</li>
+                ))}
+              </ul>
+            </Dialog>
+          )}
         </div>
       );
     }
