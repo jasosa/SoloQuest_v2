@@ -765,3 +765,34 @@ li.warning .pr-bar {
 .ed-inspector .ed-palette-shapes {
   grid-template-columns: repeat(3, 1fr);
 }
+
+/* Quest check report (DESIGN.md, Quest files) */
+.qc-head {
+  font-family: 'Bonum', serif;
+  font-size: 16px;
+  margin: 10px 0 4px;
+}
+.qc-list {
+  margin: 0 0 8px 18px;
+  padding: 0;
+}
+.qc-list li {
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+.qc-path {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Make your first quest */
+.guide-steps {
+  max-width: 640px;
+  margin: 24px auto;
+  padding: 0 24px 0 48px;
+  font-size: 18px;
+  line-height: 1.5;
+}
+.guide-steps li {
+  margin-bottom: 14px;
+}

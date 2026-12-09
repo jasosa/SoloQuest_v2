@@ -16,6 +16,9 @@ import { PageHeader } from '../select/parts';
 import { questEntries } from '../quests';
 import { packs } from '../packs';
 import { barOfPack, useBarContext } from '../boxBars';
+import { QuestCheckDialog } from './QuestCheckDialog';
+import { FirstQuestGuide } from './FirstQuestGuide';
+import { checkText, downloadText, questFile, type QuestFileReport } from './questCheck';
 import { t } from '../../i18n/t';
 
 export interface EditorStartProps {
@@ -57,6 +60,10 @@ export function EditorStart({ store, saves, onOpen, onBack, onDesigner }: Editor
   const [imported, setImported] = useState<Quest | null>(null);
   const [copyOf, setCopyOf] = useState('');
   const [popup, setPopup] = useState<'new' | 'open' | null>(null);
+  /** A file chosen for import, with its Quest check, until the person imports or cancels. */
+  const [check, setCheck] = useState<{ text: string; report: QuestFileReport } | null>(null);
+  const [guide, setGuide] = useState(false);
+  const [exportProblems, setExportProblems] = useState<readonly string[]>([]);
 
   const refresh = useCallback(async () => {
     const list = await store.list();
@@ -174,11 +181,27 @@ export function EditorStart({ store, saves, onOpen, onBack, onDesigner }: Editor
 
   const onFile = async (file: File | undefined) => {
     if (!file) return;
-    await take(await file.text());
+    const text = await file.text();
+    setCheck({ text, report: checkText(text) });
+  };
+
+  /** Save a quest of the list as one file. */
+  const exportRow = async (id: string) => {
+    const quest = (await store.load(id)) ?? (await store.loadDraft(id))?.quest;
+    if (!quest) return;
+    const f = questFile(quest);
+    if (!f.ok) {
+      setExportProblems(f.errors);
+      return;
+    }
+    setExportProblems([]);
+    downloadText(f.name, f.text);
   };
 
   const bundled = questEntries.filter((q) => q.level);
   const packName = (id: string) => packs.byId.get(id)?.manifest.name ?? id;
+
+  if (guide) return <FirstQuestGuide onBack={() => setGuide(false)} />;
 
   return (
     <div
@@ -248,6 +271,16 @@ export function EditorStart({ store, saves, onOpen, onBack, onDesigner }: Editor
                     {t('editor.EditorStart.openButton', 'Open')}
                   </button>
                 )}
+                {confirm !== r.id && (
+                  <button
+                    className="btn alt"
+                    data-testid="export-quest"
+                    aria-describedby={`qt-${r.id}`}
+                    onClick={() => void exportRow(r.id)}
+                  >
+                    {t('editor.EditorStart.exportButton', 'Export')}
+                  </button>
+                )}
                 {confirm === r.id ? (
                   <>
                     <span>{t('editor.EditorStart.deleteIt', 'Delete it?')}</span>
@@ -284,6 +317,16 @@ export function EditorStart({ store, saves, onOpen, onBack, onDesigner }: Editor
             <section role="alert" className="es-problems" data-testid="store-error">
               <h2>{t('editor.EditorStart.theQuestCouldNot', 'The quest could not be stored')}</h2>
               <p>{storeError}</p>
+            </section>
+          )}
+          {exportProblems.length > 0 && (
+            <section role="alert" className="es-problems" data-testid="export-problems">
+              <h2>{t('editor.EditorStart.cannotExport', 'The quest cannot be exported')}</h2>
+              <ul>
+                {exportProblems.map((p, i) => (
+                  <li key={i}>{p}</li>
+                ))}
+              </ul>
             </section>
           )}
           {problems.length > 0 && (
@@ -337,6 +380,12 @@ export function EditorStart({ store, saves, onOpen, onBack, onDesigner }: Editor
               )}
             </span>
           </button>
+          <button className="fr-card" data-testid="guide-card" onClick={() => setGuide(true)}>
+            <b>{t('editor.Guide.title', 'Make your first quest')}</b>
+            <span>
+              {t('editor.EditorStart.guideCard', 'Six short steps, from a new quest to play.')}
+            </span>
+          </button>
           {onDesigner && (
             <button className="fr-card" onClick={onDesigner}>
               <b>{t('editor.EditorStart.library', 'Library')}</b>
@@ -350,6 +399,17 @@ export function EditorStart({ store, saves, onOpen, onBack, onDesigner }: Editor
           )}
         </div>
       </div>
+      {check && (
+        <QuestCheckDialog
+          report={check.report}
+          onImport={() => {
+            const text = check.text;
+            setCheck(null);
+            void take(text);
+          }}
+          onClose={() => setCheck(null)}
+        />
+      )}
       {popup === 'new' && (
         <Dialog
           title={t('editor.EditorStart.newQuest2', 'New quest')}

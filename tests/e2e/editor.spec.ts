@@ -291,6 +291,7 @@ test.describe('editor: storage and files', () => {
       mimeType: 'application/json',
       buffer: Buffer.from(text),
     });
+    await page.getByTestId('check-import').click();
     await expect(page.getByText('The Trial is in your list.')).toBeVisible();
     await expect(page.locator('.es-imported')).toContainText('was changed to user-the-trial');
     await shot(page, 'editor-import');
@@ -310,7 +311,7 @@ test.describe('editor: storage and files', () => {
       mimeType: 'application/json',
       buffer: Buffer.from('{ nope'),
     });
-    await expect(page.getByRole('alert')).toContainText('not valid JSON');
+    await expect(page.getByRole('dialog', { name: 'Quest check' })).toContainText('not valid JSON');
   });
 
   test('edit a bundled quest now: it opens in the editor as your own copy', async ({ page }) => {
@@ -400,6 +401,7 @@ test.describe('editor: storage and files', () => {
 
     // a blank draft is replaced at once, as one undo step
     await page.getByLabel('Import file').setInputFiles(file('q1.hqquest.json', q1));
+    await page.getByTestId('check-import').click();
     await expect(page.locator('header.page-head h1')).toHaveText('The Trial');
     await expect(page.locator('[data-monster]')).toHaveCount(24);
 
@@ -413,7 +415,7 @@ test.describe('editor: storage and files', () => {
 
     // a bad file: readable errors, nothing changes
     await page.getByLabel('Import file').setInputFiles(file('bad.hqquest.json', '{ not json'));
-    const dialog = page.getByRole('dialog', { name: 'The file could not be used' });
+    const dialog = page.getByRole('dialog', { name: 'Quest check' });
     await expect(dialog).toContainText('not valid JSON');
     await shot(page, 'editor-import-error');
     await dialog.getByRole('button', { name: 'Close' }).click();
@@ -423,6 +425,7 @@ test.describe('editor: storage and files', () => {
     // a good file on a draft with content asks first
     const other = JSON.stringify({ ...JSON.parse(q1), title: 'Second Trial' });
     await page.getByLabel('Import file').setInputFiles(file('two.hqquest.json', other));
+    await page.getByTestId('check-import').click();
     const sheet = page.getByRole('dialog', { name: 'Replace the draft' });
     await expect(sheet).toBeVisible();
     await shot(page, 'editor-import-confirm');
@@ -432,6 +435,7 @@ test.describe('editor: storage and files', () => {
     await sheet.getByRole('button', { name: 'Keep my draft' }).click();
     await expect(page.locator('header.page-head h1')).toHaveText('The Trial');
     await page.getByLabel('Import file').setInputFiles(file('two.hqquest.json', other));
+    await page.getByTestId('check-import').click();
     await sheet.getByRole('button', { name: 'Replace the draft' }).click();
     await expect(page.locator('header.page-head h1')).toHaveText('Second Trial');
     await btn(page, 'Undo').click();
@@ -1968,6 +1972,7 @@ test.describe('editor: Frozen Horror features', () => {
       mimeType: 'application/json',
       buffer: Buffer.from(source),
     });
+    await page.getByTestId('check-import').click();
     await expect(page.locator('header.page-head h1')).toHaveText(original.title);
     await expect(page.locator('[data-tunnel]')).toHaveCount(6);
     await expect(page.locator('[data-board-tile]')).toHaveCount(1);
@@ -2000,6 +2005,7 @@ test.describe('editor: Frozen Horror features', () => {
       mimeType: 'application/json',
       buffer: Buffer.from(out),
     });
+    await page.getByTestId('check-import').click();
     await expect(page.locator('header.page-head h1')).toHaveText(original.title);
     await expect(page.locator('[data-tunnel]')).toHaveCount(6);
     await expect(page.locator('[data-board-tile]')).toHaveCount(1);

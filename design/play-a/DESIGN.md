@@ -782,3 +782,13 @@ Tapping a seen closed door, a piece of furniture, a chest, a trap, a monster or 
 3. **Buttons here**: the labels of the quest buttons of this element that can be pressed now (the same buttons shown under **For this quest**), so the players see what the element offers before they read on. No row when there are none.
 
 Never shown: secret or false doors that were not found (a door is always "Closed door"), the kind of an armed trap, notes that have not fired, waiting hints, treasure, what is behind a door. The content is built from `playerView` data only (`src/ui/play/elementDetails.ts`, pure, with a unit test). The row is not drawn for a magic door, a zone or the team strip. The monster note keeps its stats and abilities where they are; Details adds the full printed line and the state in one place. The margin note already scrolls inside when it is tall, so large print still fits at 1194 x 834. Open state is local to the note and resets when another element is tapped. No motion beyond the note pop. Hard rule 2 holds: only printed numbers, never positions, wounds, items or gold.
+
+## Quest files, Quest check and the first-quest guide (V3-C)
+
+No new component and no new color. All of it is built from the editor popup (`Dialog`), the square buttons and the page header.
+
+- **Export a quest file**: an "Export" button on each row of "Your quests" in the editor start and on the quest page of a quest of your own in My quests ("Export quest file"). The editor header keeps its Export button. One `.hqquest.json` file is saved.
+- **Import a quest file**: the editor start ("Open quest" and the drop area) and the editor header (Import). Every file goes through the Quest check first.
+- **Quest check dialog**: the `Dialog` popup titled "Quest check". With errors it lists them under "Errors", then the warnings under "Warnings". Each is one line: the element name in bold, the message, and the short path in the muted style. Nothing else. Errors block the import: the only button is "Close". With warnings only, the buttons are "Import" and "Cancel". With no problems the body says "No problems found" and the buttons are "Import" and "Cancel". Buttons are 44 px tall.
+- **Also open secret doors**: in the action form of "Open all doors", a toggle (the same `Toggle` as other forms) with the label "Also open secret doors".
+- **Make your first quest**: one page with the page header (Back button) and an ordered list of at most six steps, each one sentence, in the Pagella body style on the paper background. Reached from a "Make your first quest" card on the editor start and a text link on Home.

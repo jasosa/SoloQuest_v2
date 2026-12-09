@@ -8,6 +8,7 @@
 import { board, roomIds } from '../../engine/board/board';
 import { isMultiMap, questMaps } from '../../engine/quest/maps';
 import { shownName } from './monsterLabel';
+import { Toggle } from '../shared/Frame';
 import type { NotePatch } from '../../engine/editor';
 import { MONSTER_NAMES } from '../../engine/data/monsters';
 import {
@@ -1075,7 +1076,18 @@ function EffectFields({
       );
     case 'openAllDoors':
       return (
-        <p className="ed-note">{t('editor.NotesPanel.everyDoorOpens', 'Every door opens.')}</p>
+        <>
+          <p className="ed-note">{t('editor.NotesPanel.everyDoorOpens', 'Every door opens.')}</p>
+          <Toggle
+            label={t('editor.NotesPanel.alsoOpenSecretDoors', 'Also open secret doors')}
+            on={e.includeSecret === true}
+            onChange={(on) => {
+              const { includeSecret: _drop, ...rest } = e;
+              void _drop;
+              onChange(on ? { ...rest, includeSecret: true } : rest);
+            }}
+          />
+        </>
       );
     case 'blockSearch':
       return (

@@ -94,6 +94,7 @@ export function HomePage({
   onSettings,
   onCollection,
   onEditor,
+  onGuide,
   onDeleteOrphan,
 }: {
   /** `undefined` while it is being looked for, `null` when there is none. */
@@ -107,6 +108,8 @@ export function HomePage({
   onSettings(): void;
   onCollection(): void;
   onEditor?: (() => void) | undefined;
+  /** Opens the "Make your first quest" page. */
+  onGuide?: (() => void) | undefined;
   onDeleteOrphan(questId: string): void;
 }) {
   const lastPlayable: Playable | undefined = last?.playable;
@@ -217,6 +220,13 @@ export function HomePage({
             </button>
           </p>
         ))}
+        {onGuide && (
+          <p className="hint home-prev">
+            <button className="link" data-testid="home-guide" onClick={onGuide}>
+              {t('editor.Guide.title', 'Make your first quest')}
+            </button>
+          </p>
+        )}
         <p className="hint home-prev">
           <a data-testid="home-v2" href={import.meta.env.BASE_URL + 'v2/'}>
             {t('select.previousVersion', 'Previous version (v2)')}

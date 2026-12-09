@@ -27,6 +27,7 @@ export function QuestStart({
   onBack,
   onUseOriginal,
   onExport,
+  onExportFile,
 }: {
   mode: 'single' | 'campaign' | 'new';
   playable: Playable;
@@ -39,6 +40,8 @@ export function QuestStart({
   onBack(): void;
   onUseOriginal?: (() => void) | undefined;
   onExport?: (() => void) | undefined;
+  /** A quest of your own: save it as one quest file. */
+  onExportFile?: (() => void) | undefined;
 }) {
   const { level } = playable;
   const quest = level.quest;
@@ -231,6 +234,11 @@ export function QuestStart({
                   {t('select.exportToPublishAdmin', 'Export to publish (admin)')}
                 </button>
               </>
+            )}
+            {onExportFile && (
+              <button className="btn alt" data-testid="export-file" onClick={onExportFile}>
+                {t('select.exportQuestFile', 'Export quest file')}
+              </button>
             )}
             {resumed?.ok && (
               <div className="saved">

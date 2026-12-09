@@ -21,7 +21,7 @@ import { SpellDialog } from './SpellDialog';
 import { Inspector, selectionHeading } from './Inspector';
 import { ProblemsPanel } from './ProblemsPanel';
 import { AlignDialog, ReferencePanel, useReference } from './ReferenceImage';
-import { ImportButton, exportDraft } from './QuestFile';
+import { CheckButton, ImportButton, exportDraft } from './QuestFile';
 import { deleteSelection, rotateSelection } from './selectionActions';
 import { anyModalOpen } from '../shared/useModal';
 import { FullMessage, ToastBox, toastMs } from '../shared/Toast';
@@ -233,6 +233,7 @@ export function EditorScreen({
           </div>
         }
       >
+        <CheckButton store={store} />
         <ImportButton store={store} />
         <button className="chip" data-testid="export" onClick={() => exportDraft(store)}>
           {t('editor.EditorScreen.export', 'Export')}
