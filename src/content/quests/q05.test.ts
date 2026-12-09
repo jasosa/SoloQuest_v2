@@ -322,6 +322,16 @@ describe('quest 5: letter E, the throne secret door', () => {
     expect(journal(level, r.state).map((j) => j.letter)).toContain('E');
   });
 
+  it('after the key opened s1, secret door searches no longer say there is none', () => {
+    const found = reduce(level, inR07, search('R07')).state;
+    expect(found.flags.throneSlid).toBe(true);
+    const r = reduce(level, found, { type: 'SEARCH_SECRET_DOORS', area: 'R07' });
+    expect(r.prompts.filter((p) => p.kind === 'note')).toEqual([]);
+    const inR08 = reduce(level, found, open('s1')).state;
+    const r8 = reduce(level, inR08, { type: 'SEARCH_SECRET_DOORS', area: 'R08', override: true });
+    expect(r8.prompts.filter((p) => p.kind === 'note')).toEqual([]);
+  });
+
   it('the found secret door s1 opens onto R08', () => {
     const r = reduce(level, inR07, search('R07'));
     const o = reduce(level, r.state, open('s1'));
