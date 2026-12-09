@@ -21,6 +21,9 @@ export default defineConfig({
       workbox: {
         // the Frozen Horror pictures (png, in public/) are kept for offline play too
         globPatterns: ['**/*.{js,css,html,svg,otf,json}', 'assets/frozen-horror/**/*.png'],
+        // v2 is served next to this app under /v2/ with its own service worker (npm run build:all):
+        // never answer its pages with this app's index.html
+        navigateFallbackDenylist: [/^\/v2\//],
       },
     }),
   ],

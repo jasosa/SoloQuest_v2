@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:v2": "node scripts/build-v2.mjs",
+    "build:all": "npm run build && npm run build:v2",
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "playwright test",
