@@ -381,3 +381,9 @@ All the texts of the application can be translated or modified with a tool, for 
 - [x] Texture packs: Frozen Horror preview (an expansion pack is previewed with its own enemies, edge doors, tunnels and tiles; "Not in this pack" lists only its own missing slots; Adjust covers enemies, edge doors and tunnels)
 - [x] Texture packs: Adjust for tile pictures, ids `tile.<key>.<w>x<h>` (decision 109); size warnings for enemy, edge door and tunnel pictures in the preview check (the check warns about tile pictures too)
 - [x] Textures dialog by family with status marks, an eye preview of what each package replaces (pairs, including the false door and the team pictures) and import of several files (decision 125, port of the redesign of the stale branch `wt-texture-dialog`; Export, Delete and Adjust pictures moved into the preview)
+
+## V3 (table-first release, `docs/V3_PLAN.md`)
+
+- [x] V3-A: `revealDiff(level, prev, next)` in `src/engine/game/playerView.ts`: what the last event made visible (new squares, monsters by type, furniture, doors, "?" traps, notes), for the "what changed" strip
+- [x] V3-B: spoiler test for every bundled quest (`src/content/quests/spoiler.test.ts`) and the `playerView(level, state)` selector the UI can adopt
+- [x] V3-C: "Quest rule modules" section in `docs/QUEST_FORMAT.md`

@@ -187,6 +187,66 @@ An objective `done` may be `{ "when": [conditions] }`: done when all hold, check
 
 `doorTeleport` is a short text for the table: when a hero crosses a magic door, which dice to roll and which squares the hero can land on. The app shows it, it does not move anyone. The old `bounty` rule was removed (the players track it); quests that still carry it load without it.
 
+## Quest rule modules
+
+There is no plugin code. A quest with its own rules is plain data, built from four parts that already exist in the schema. A new rule that none of them can say needs an engine change and an owner decision first (hard rule 2 in `CLAUDE.md`: the app never tracks positions, Body Points, gold or items).
+
+1. **Notes with effects** carry the rule as text for the table and set flags or counters (`setFlag`, `addCounter`). A trigger decides when the note fires (`areaRevealed`, `doorOpened`, `treasureSearch`, `squareEntered`, `manual` and the others in Triggers). `when` conditions on flags, counters and monster state decide whether it may fire.
+2. **`rules` overrides**, quest-wide. Today only three keys exist: `fallingBlock`, `doorTeleport` (`{ dice, squares }`, text for the table) and `noEquipmentUntil` (the id of a note). Unknown keys are refused by the schema. A new key needs a schema field, a reducer or view that reads it, and a test.
+3. **Questions to the players** with `promptChoice`: the app asks, the players answer, and each option has its own effects. This is how a rule that depends on who holds an item or where a hero stands works: the app never tracks it, it asks. Put the answer in a flag so later notes can use it through `when`.
+4. **Objectives** with `when` or `confirm` (see Objectives with their own rules) turn flags into the goal of the quest.
+
+Rule of thumb: show text, ask a question, set a flag. Never encode a position, a hero's wounds or an item list.
+
+**Worked example: Quest 6 (the confiscated gear).** The rule "heroes have no equipment until they search one room" uses a `rules` key and one note:
+
+```jsonc
+"rules": { "noEquipmentUntil": "n-A" },
+"notes": [
+  {
+    "id": "n-A",
+    "trigger": { "type": "treasureSearch", "area": "R01", "first": true },
+    "effects": [
+      { "type": "showText", "title": "Equipment found", "text": "Paraphrase: the gear is in this room, each hero gets it back on entering." },
+      { "type": "giveItem", "text": "All heroes get their own equipment back when they enter this room" }
+    ],
+    "consumesTreasure": true
+  }
+]
+```
+
+The rule key names the note that ends the rule; the validator checks that the note exists, and the app does not enforce anything. The note shows the text and uses up the room's treasure. Nothing records who has what.
+
+**Worked example: a question (Frozen Horror Quest 4, the caged gremlin).** The monster note asks who acts and sets a flag, so the note cannot fire twice:
+
+```jsonc
+{
+  "id": "n-B-free",
+  "target": { "kind": "monster", "id": "m-gremlin" },
+  "when": [{ "flag": "gremlinFreed", "is": false }],
+  "trigger": { "type": "manual", "label": "Free the gremlin", "repeat": true },
+  "effects": [
+    {
+      "type": "promptChoice",
+      "text": "Does a hero say they free it and step next to the cage?",
+      "options": [
+        {
+          "label": "Yes, a hero frees it",
+          "effects": [
+            { "type": "showText", "text": "Paraphrase: what the gremlin steals, then it leaves the board." },
+            { "type": "setFlag", "flag": "gremlinFreed", "value": true },
+            { "type": "setMonsterState", "monster": "m-gremlin", "state": "away" }
+          ]
+        },
+        { "label": "No, leave it", "effects": [] }
+      ]
+    }
+  ]
+}
+```
+
+Checklist for a new rule: the text is paraphrased, every effect is in the Effects table, any new `rules` key is in `RulesSchema`, and `npm run verify` (quest validation) passes. Secrets stay secret: texts of notes and the kind of a trap are only shown by an effect or a trigger, never by the map (`playerView` in `src/engine/game/playerView.ts` is what the players see).
+
 ## NPCs
 
 ```jsonc
